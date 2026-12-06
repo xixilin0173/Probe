@@ -1,0 +1,18 @@
+node_modules/
+app/node_modules/
+app/dist/
+*.bak
+*.asar
+*.log
+
+# 手机查看用的临时副本，每次由 生成手机预览.bat 重新产出
+手机预览.html
+
+# 按日期备份的 index.html（一天一份，覆盖式），只在本机保留，不进版本库
+.backup/
+
+# 个人数据：软件只读它，数据本身不进版本库（别人克隆后用 data.example.js 改名）
+data.js
+
+# 助手工作缓存（笔记、预览缓存），不属于软件内容
+.workbuddy/

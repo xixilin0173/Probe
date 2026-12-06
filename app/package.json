@@ -1,0 +1,78 @@
+{
+  "name": "probe",
+  "version": "1.0.1",
+  "description": "Probe - 本机软件图谱：你装过的每一样，都很清楚",
+  "main": "main.js",
+  "author": "林熙翔",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder",
+    "dist:win": "electron-builder --win"
+  },
+  "build": {
+    "appId": "com.linxixiang.probe",
+    "productName": "Probe",
+    "copyright": "版权所有 © 2026 林熙翔",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "build/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "../index.html",
+        "to": "app-files/index.html"
+      },
+      {
+        "from": "../data.js",
+        "to": "app-files/data.js"
+      }
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Probe",
+      "deleteAppDataOnUninstall": false,
+      "language": "2052"
+    },
+    "portable": {
+      "artifactName": "Probe-绿色版-${version}.exe"
+    }
+  },
+  "devDependencies": {
+    "electron": "31.7.7",
+    "electron-builder": "24.13.3"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "electron",
+      "esbuild"
+    ]
+  }
+}

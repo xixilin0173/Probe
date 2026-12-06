@@ -1,0 +1,1312 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Probe · 后台管理（二次确认版）</title>
+<style>
+:root{
+  --bg:#f7f8fa; --card:#ffffff; --muted:#f2f4f7; --border:#e5e7eb;
+  --fg:#1f2328; --fg2:#8b909a; --info:#4f6ef7; --info-bg:#eef2ff;
+  --ok:#16a34a; --ok-bg:#eaf7ef; --warn:#d97706; --warn-bg:#fef3e2;
+  --danger:#dc2626; --danger-bg:#fef2f2;
+  --ink-on-info:#ffffff;
+  --radius:8px; --radius-s:6px;
+  --font:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei","PingFang SC","Hiragino Sans GB",sans-serif;
+}
+
+html[data-theme="dark"]{
+  --bg:#0d0f13; --card:#15181e; --muted:#1c2027; --border:#272c35;
+  --fg:#e8eaf0; --fg2:#a3aab6; --info:#7d93ff; --info-bg:#1e2540;
+  --ok:#4ade9b; --ok-bg:#132b22; --warn:#e5a54b; --warn-bg:#2b2317;
+  --danger:#f87171; --danger-bg:#2d1a1a;
+  --ink-on-info:#0d0f13;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--fg);font-family:var(--font)}
+button,input,textarea{font-family:var(--font);font-size:13px}
+input,textarea{color:var(--fg);background:var(--card)}
+input::placeholder,textarea::placeholder{color:var(--fg2);opacity:.75}
+input:focus,textarea:focus{outline:none}
+button{cursor:pointer;color:inherit}
+.app{display:flex;min-height:100vh}
+
+/* 左侧导航 */
+.side{width:212px;flex:none;border-right:1px solid var(--border);background:var(--muted);padding:14px 10px}
+.brand{display:flex;align-items:center;gap:8px;padding:0 6px 2px;font-size:15px;font-weight:600}
+.bdot{width:10px;height:10px;border-radius:50%;background:var(--info);flex:none}
+.brand-sub{font-size:11px;color:var(--fg2);padding:0 6px 12px}
+.tip{font-size:11px;line-height:1.6;color:var(--warn);background:var(--warn-bg);border-radius:var(--radius-s);padding:8px 10px;margin:0 2px 14px}
+.navitem{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:var(--radius-s);cursor:pointer;font-size:13px;margin-bottom:2px}
+.navitem:hover{background:var(--card)}
+.navitem.on{background:var(--info-bg);color:var(--info);font-weight:600}
+.ndot{width:7px;height:7px;border-radius:50%;background:var(--info);flex:none}
+.navitem .num{margin-left:auto;font-size:11px;color:var(--fg2)}
+.save-bar{margin:16px 2px 0;font-size:11px;color:var(--fg2);line-height:1.6}
+.saved{color:var(--ok)}
+
+/* 右侧主体 */
+.main{flex:1;min-width:0}
+.view{display:none;padding:20px 24px 48px}
+.view.on{display:block}
+.vh{display:flex;align-items:baseline;gap:10px;margin-bottom:4px;flex-wrap:wrap}
+.vh h1{font-size:18px;font-weight:600;margin:0}
+.vh .badge{font-size:11px;color:var(--info);background:var(--info-bg);padding:2px 9px;border-radius:999px}
+.vsub{font-size:12px;color:var(--fg2);margin:0 0 18px;line-height:1.7}
+.sec-h{font-size:14px;font-weight:600;margin:24px 0 10px;display:flex;align-items:center;gap:8px}
+.sec-h:first-child{margin-top:0}
+
+/* 分类卡 */
+.cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.cat{border:1px solid var(--border);border-radius:var(--radius);background:var(--card);padding:14px 16px}
+.cat-top{display:flex;align-items:center;gap:8px}
+.cat-ico{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;flex:none;color:#fff}
+.cat[data-c="app"] .cat-ico{background:#4f6ef7}
+.cat[data-c="skill"] .cat-ico{background:#0d9488}
+.cat[data-c="plugin"] .cat-ico{background:#7c3aed}
+.cat[data-c="tool"] .cat-ico{background:#d97706}
+.cat[data-c="other"] .cat-ico{background:#6b7280}
+.cat[data-c="app"]{--cc:#4f6ef7}
+.cat[data-c="skill"]{--cc:#0d9488}
+.cat[data-c="plugin"]{--cc:#7c3aed}
+.cat[data-c="tool"]{--cc:#d97706}
+.cat[data-c="other"]{--cc:#6b7280}
+.cat-name{font-size:14px;font-weight:600}
+.cat-num{margin-left:auto;font-size:11px;color:var(--fg2);background:var(--muted);padding:2px 8px;border-radius:999px}
+.cat-desc{font-size:11px;color:var(--fg2);margin-top:8px;line-height:1.6}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px}
+.tag{border:1px solid color-mix(in srgb,var(--cc,var(--info)) 28%,var(--border));
+  background:color-mix(in srgb,var(--cc,var(--info)) 10%,var(--card));
+  border-radius:999px;padding:3px 7px 3px 10px;font-size:12px;display:inline-flex;align-items:center;gap:6px}
+.tag b{font-weight:400}
+.tag .x{border:none;background:transparent;color:var(--fg2);border-radius:50%;width:16px;height:16px;line-height:1;font-size:12px;padding:0;opacity:.6}
+.tag .x:hover{background:var(--danger-bg);color:var(--danger);opacity:1}
+.pool-h{font-size:11px;color:var(--fg2);margin-top:12px;border-top:1px dashed var(--border);padding-top:9px}
+.pool{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.pooltag{display:inline-flex;align-items:center;gap:4px;font-size:11px;border:1px solid var(--border);border-radius:999px;padding:3px 8px;background:var(--bg);cursor:pointer}
+.pooltag:hover{border-color:var(--info);color:var(--info)}
+.pooltag input{margin:0;width:12px;height:12px;accent-color:var(--info)}
+/* 该分类下已录入的软件（和前台对应，可删） */
+.sw-h{font-size:11px;color:var(--fg2);margin-top:12px;border-top:1px dashed var(--border);padding-top:9px;display:flex;align-items:baseline;gap:10px}
+.sw-h>span:first-child{flex:1;min-width:0}
+.sw-h .sw-tip{margin-left:auto;font-size:10.5px;color:var(--fg2);opacity:.85;white-space:nowrap;flex:none}
+.sw-list{margin-top:8px;display:flex;flex-wrap:wrap;gap:7px}
+.sw-pill{display:inline-flex;align-items:center;gap:7px;max-width:100%;
+  border:1px solid var(--border);border-radius:var(--radius-s);background:var(--muted);
+  padding:3px 4px 3px 3px;font-size:12px;line-height:1.5;cursor:pointer;
+  user-select:none;transition:border-color .15s,background .15s}
+.sw-pill:hover{border-color:var(--cc,var(--info))}
+.sw-pill.sel{border-color:var(--cc,var(--info));
+  background:color-mix(in srgb,var(--cc,var(--info)) 14%,var(--muted))}
+.sw-av{width:22px;height:22px;border-radius:5px;background:var(--cc,var(--info));color:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;flex:none}
+.sw-tx{display:flex;flex-direction:column;min-width:0;line-height:1.28}
+.sw-l1{display:flex;align-items:baseline;gap:6px;min-width:0}
+.sw-nm{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sw-v{color:var(--fg2);font-size:11px;flex:none}
+.sw-meta{color:var(--fg2);font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sw-del{border:0;background:none;color:var(--fg2);width:16px;height:16px;padding:0;flex:none;
+  border-radius:50%;font-size:14px;line-height:1;opacity:.6;
+  transition:opacity .15s,background .15s,color .15s}
+.sw-pill:hover .sw-del{opacity:1}
+.sw-del:hover{background:var(--danger-bg);color:var(--danger)}
+.sw-empty{font-size:11px;color:var(--fg2);background:var(--bg);border:1px dashed var(--border);border-radius:var(--radius-s);padding:8px 10px;line-height:1.7;width:100%}
+/* 右键菜单：批量操作 */
+.ctx{position:fixed;z-index:80;display:none;min-width:176px;padding:4px;
+  background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+  box-shadow:0 10px 26px rgba(0,0,0,.16)}
+.ctx.on{display:block}
+.ctx button{display:block;width:100%;text-align:left;border:0;background:none;
+  padding:7px 10px;border-radius:var(--radius-s);font-size:12px;line-height:1.4}
+.ctx button:hover{background:var(--muted)}
+.ctx button.danger{color:var(--danger)}
+.ctx button.danger:hover{background:var(--danger-bg)}
+.ctx .sep{height:1px;background:var(--border);margin:4px 2px}
+.empty{font-size:11px;color:var(--fg2)}
+.btn{border:1px solid var(--border);border-radius:var(--radius-s);background:var(--card);padding:6px 12px}
+.btn:hover{border-color:var(--info)}
+.btn.pri{background:var(--info);color:var(--ink-on-info);border-color:var(--info)}
+.btn.pri:hover{opacity:.9}
+.btn.dgr{color:var(--danger)}
+.btn.sm{padding:3px 9px;font-size:12px}
+
+/* 试分类 */
+.trybox{border:1px solid var(--border);border-radius:var(--radius);background:var(--card);padding:16px}
+.tryrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tryrow input{flex:1;min-width:220px;border:1px solid var(--border);border-radius:var(--radius-s);padding:9px 11px}
+.quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.quick span{font-size:11px;color:var(--fg2);margin-right:2px;align-self:center}
+.qtag{border:1px solid var(--border);border-radius:999px;padding:3px 9px;font-size:12px;background:var(--bg)}
+.qtag:hover{border-color:var(--info);color:var(--info)}
+.result{margin-top:14px;border-radius:var(--radius-s);padding:14px 16px;background:var(--muted);font-size:13px;line-height:1.8;display:none}
+.result.show{display:block}
+.result .win{font-size:15px;font-weight:600}
+.result .reason{color:var(--fg2);font-size:12px}
+.scorebar{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.sc{font-size:11px;padding:2px 9px;border-radius:999px;background:var(--card);border:1px solid var(--border);color:var(--fg2)}
+.sc.hit{background:var(--info-bg);color:var(--info);border-color:var(--info)}
+
+/* 名词解释 */
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.tab{padding:6px 14px;border-radius:999px;border:1px solid var(--border);background:var(--card);
+  font-size:12px;color:var(--fg);transition:border-color .15s,color .15s,background .15s}
+.tab:hover{border-color:var(--info);color:var(--info)}
+.tab.on{background:var(--info);color:var(--ink-on-info);border-color:var(--info);font-weight:600}
+.dicts{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.dict-note{font-size:11.5px;color:var(--fg2);margin:-6px 0 12px;line-height:1.6}
+.dict-empty{grid-column:1/-1;padding:18px;text-align:center;font-size:12px;color:var(--fg2);
+  border:1px dashed var(--border);border-radius:var(--radius)}
+.dict{position:relative;border:1px solid var(--border);border-radius:var(--radius);background:var(--card);padding:10px 10px 8px 12px;
+  transition:border-color .16s,box-shadow .16s}
+.dict:hover{border-color:var(--info);box-shadow:0 2px 10px rgba(20,22,26,.07)}
+.dict input{width:100%;border:1px solid transparent;background:transparent;border-radius:4px;padding:4px 6px}
+.dict input:hover,.dict input:focus{border-color:var(--border);background:var(--bg);outline:none}
+.dict .iw{font-weight:600;font-size:13px}
+.dict .id{font-size:12px;color:var(--fg2);line-height:1.6;margin-top:2px}
+.dict textarea{width:100%;border:1px solid transparent;background:transparent;border-radius:4px;
+  padding:4px 6px;font-family:inherit;resize:none;min-height:40px;overflow:hidden}
+.dict textarea:hover,.dict textarea:focus{border-color:var(--border);background:var(--bg);outline:none}
+.dict .iw{padding-right:56px}
+.dict .ops{position:absolute;top:7px;right:7px;display:flex;gap:1px;margin:0}
+.icobtn{width:26px;height:26px;display:flex;align-items:center;justify-content:center;
+  border:0;background:none;border-radius:6px;color:var(--fg2);padding:0;
+  transition:background .14s,color .14s}
+.icobtn:hover{background:var(--muted);color:var(--info)}
+.icobtn.danger:hover{background:var(--danger-bg);color:var(--danger)}
+.icobtn svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.7;
+  stroke-linecap:round;stroke-linejoin:round}
+.dict.dirty .icobtn[data-act="save"]{color:var(--info);background:var(--info-bg)}
+.addterm{border:1px dashed var(--border);border-radius:var(--radius);padding:12px;margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}
+.addterm input{border:1px solid var(--border);border-radius:var(--radius-s);padding:7px 9px}
+.addterm .w{flex:1;min-width:140px}
+.addterm .d{flex:2;min-width:200px}
+
+/* 规则 */
+.rules{display:flex;flex-direction:column;gap:10px}
+.rule{border:1px solid var(--border);border-radius:var(--radius);background:var(--card);padding:14px 16px;display:flex;gap:14px;align-items:flex-start}
+.rule-idx{width:24px;height:24px;flex:none;border-radius:50%;background:var(--info-bg);color:var(--info);font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center}
+.rule-b{flex:1;min-width:0}
+.rule-t{font-size:14px;font-weight:600}
+.rule-d{font-size:12px;color:var(--fg2);line-height:1.7;margin-top:4px}
+.rule-code{font-size:12px;color:var(--info);background:var(--info-bg);display:inline-block;padding:2px 8px;border-radius:var(--radius-s);margin-top:6px}
+table{border-collapse:collapse;width:100%;background:var(--card);font-size:13px}
+th,td{border:1px solid var(--border);padding:10px 12px;text-align:left;vertical-align:top}
+th{font-size:12px;color:var(--fg2);background:var(--muted);font-weight:500}
+td code{font-size:12px;color:var(--info);background:var(--info-bg);padding:1px 6px;border-radius:4px}
+
+/* 智能扫描设置 */
+.scanadm{display:flex;flex-direction:column;gap:18px;max-width:940px}
+/* Skill 说明编辑卡片：风格对齐前台，一行两个 */
+#snList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+.sncol{display:flex;flex-direction:column;gap:12px;min-width:0}
+.sncard{border:1px solid var(--border);border-radius:var(--radius);background:var(--card);padding:14px 16px}
+.snhead{display:flex;align-items:center;gap:10px}
+.snico{width:38px;height:38px;flex:none;border-radius:9px;overflow:hidden}
+.sntitle{min-width:0;flex:1}
+.snname{font-size:14px;font-weight:700;color:var(--fg)}
+.snlead{font-size:11.5px;color:var(--fg2);margin-top:3px;line-height:1.6;height:36.8px;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.snorig{font-size:11px;color:var(--fg2);margin:10px 0}
+.snorig label{display:flex;flex-direction:column;gap:4px;color:var(--fg2)}
+.snorigbox{width:100%;min-height:88px;border:1px solid var(--border);
+  border-radius:6px;padding:8px 10px;background:var(--muted);color:var(--fg2);
+  font-size:11.5px;line-height:1.65;resize:vertical;cursor:text;word-break:break-word}
+.snorigbox:focus{outline:none;border-color:var(--info)}
+.snedit label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--fg2)}
+.snedit textarea{width:100%;min-height:42px;resize:vertical;border:1px solid var(--border);
+  border-radius:6px;padding:8px 10px;font-size:12px;line-height:1.6;background:var(--bg);color:var(--fg)}
+.sa-block{border:1px solid var(--border);border-radius:var(--radius);background:var(--card);padding:14px 16px}
+.sa-h{font-size:14px;font-weight:600;color:var(--fg);margin-bottom:4px}
+.sa-sub{font-size:11.5px;color:var(--fg2);line-height:1.7;margin-bottom:12px}
+.sa-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px dashed var(--border);flex-wrap:wrap}
+.sa-row:first-of-type{border-top:0}
+.sa-name{font-size:12.5px;font-weight:500;min-width:106px;flex:none}
+.sa-desc{font-size:11px;color:var(--fg2);line-height:1.6;flex:1;min-width:190px}
+.sa-toggle{position:relative;width:38px;height:21px;border-radius:999px;border:1px solid var(--border);
+  background:var(--muted);cursor:pointer;flex:none;transition:background .16s,border-color .16s}
+.sa-toggle:after{content:'';position:absolute;left:2px;top:2px;width:15px;height:15px;border-radius:50%;
+  background:var(--fg2);transition:transform .16s,background .16s}
+.sa-toggle.on{background:var(--info-bg);border-color:var(--info)}
+.sa-toggle.on:after{transform:translateX(17px);background:var(--info)}
+.sa-toggle.dis{opacity:.45;cursor:not-allowed}
+.sa-badge{font-size:10.5px;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--info-bg);color:var(--info);white-space:nowrap}
+.sa-badge.gray{background:var(--muted);color:var(--fg2)}
+.sa-badge.warn{background:var(--warn-bg);color:var(--warn)}
+.sa-badge.ok{background:var(--ok-bg);color:var(--ok)}
+.sa-pw{display:inline-flex;align-items:center;gap:7px;flex:none}
+.sa-dots{font-size:14px;letter-spacing:2px;font-family:ui-monospace,Menlo,Consolas,monospace;color:var(--fg2)}
+.sa-input{border:1px solid var(--border);border-radius:var(--radius-s);padding:6px 9px;width:186px;background:var(--bg)}
+.sa-input:focus{border-color:var(--info);outline:none}
+.sa-mode{padding:9px 11px;border-radius:var(--radius-s);background:var(--muted);font-size:12px;line-height:1.75;margin-top:10px}
+.sa-mode b{color:var(--fg)}
+.sa-stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px}
+.sa-stat{border:1px solid var(--border);border-radius:var(--radius-s);padding:8px 10px;background:var(--bg)}
+.sa-stat span{font-size:11px;color:var(--fg2)}
+.sa-stat b{display:block;font-size:16px;font-weight:600;color:var(--fg);margin-top:3px;line-height:1.35}
+.sa-stat .st-txt{font-size:12px;font-weight:600;margin-top:5px}
+.sa-note{font-size:11.5px;color:var(--fg2);line-height:1.8;margin-top:10px}
+.sa-note b{color:var(--fg)}
+.sa-filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.sa-filters input,.sa-filters select,.sa-form input,.sa-form select,.sa-form textarea{
+  border:1px solid var(--border);border-radius:var(--radius-s);padding:6px 9px;background:var(--bg);color:var(--fg)}
+.sa-filters input{flex:1;min-width:170px}
+.sa-filters select{min-width:100px}
+.sa-rules{max-height:380px;overflow:auto;border:1px solid var(--border);border-radius:var(--radius-s)}
+.sa-table{font-size:11.5px}
+.sa-table th,.sa-table td{padding:6px 9px;border:0;border-bottom:1px solid var(--border);vertical-align:middle}
+.sa-table th{position:sticky;top:0;background:var(--muted);font-size:11px;z-index:1}
+.sa-rule-nm{font-weight:600;color:var(--fg)}
+.sa-rule-d{color:var(--fg2);max-width:330px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sa-act{display:flex;gap:4px;white-space:nowrap}
+.sa-act button{border:1px solid var(--border);border-radius:var(--radius-s);background:var(--card);padding:2px 7px;font-size:11px}
+.sa-act button:hover{border-color:var(--info);color:var(--info)}
+.sa-act button.danger:hover{border-color:var(--danger);color:var(--danger)}
+.sa-act button.on{background:var(--warn-bg);color:var(--warn);border-color:var(--warn)}
+.sa-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:10px}
+.sa-form .full{grid-column:1/-1}
+.sa-form label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--fg2)}
+.sa-form input,.sa-form select,.sa-form textarea{width:100%;font-size:12px}
+.sa-form textarea{resize:vertical;min-height:44px;font-family:inherit}
+.sa-form-ops{grid-column:1/-1;display:flex;gap:8px;margin-top:4px}
+.sa-ex{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px dashed var(--border);font-size:12px}
+.sa-ex:first-child{border-top:0}
+.sa-ex code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;color:var(--info);flex:1;min-width:0;word-break:break-all}
+.sa-ex input{flex:1;min-width:180px;border:1px solid var(--info);border-radius:var(--radius-s);padding:5px 8px;background:var(--bg)}
+.sa-risk-row{display:flex;align-items:center;gap:9px;padding:7px 0;border-top:1px dashed var(--border);flex-wrap:wrap}
+.sa-risk-row:first-child{border-top:0}
+.sa-risk-k{font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px;min-width:62px;text-align:center}
+.sa-risk-row input{flex:1;min-width:170px;border:1px solid var(--border);border-radius:var(--radius-s);padding:6px 9px;background:var(--bg);font-size:12px}
+.sa-risk-row input:focus{border-color:var(--info);outline:none}
+.sa-count{font-size:11px;color:var(--fg2);margin-top:7px}
+
+/* 导出 */
+.exp{border:1px solid var(--border);border-radius:var(--radius);background:var(--card);padding:16px}
+textarea.exparea{width:100%;height:260px;border:1px solid var(--border);border-radius:var(--radius-s);padding:12px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;line-height:1.6;resize:vertical}
+.note{font-size:12px;color:var(--fg2);line-height:1.8;background:var(--card);border:1px solid var(--border);border-left:3px solid var(--info);border-radius:var(--radius-s);padding:12px 14px;margin-top:16px}
+.note b{color:var(--fg)}
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:9px 18px;border-radius:999px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:99}
+#toast.on{opacity:.92}
+/* 客户端风格确认弹窗 */
+.modal{display:none;position:fixed;inset:0;background:rgba(31,35,40,.38);align-items:center;justify-content:center;z-index:100}
+.mbox{width:min(420px,90%);background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:20px 22px}
+.mt{font-size:14px;font-weight:600;margin-bottom:10px}
+.mtext{font-size:13px;color:var(--fg2);line-height:1.8;white-space:pre-wrap;margin-bottom:18px}
+.mops{display:flex;justify-content:flex-end;gap:8px}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><span class="bdot"></span><span>Probe · 后台</span></div>
+    <div class="brand-sub">分类标签 / 名词解释 / 录入规则</div>
+    <div class="tip">所有增删改都会弹窗让你再确认一次。这里改的内容存在这台电脑的浏览器里，改完点「导出数据」发给助手并进主程序。</div>
+    <nav>
+      <div class="navitem on" data-v="cats"><span class="ndot"></span><span>软件分类标签管理</span><span class="num" id="n-cats">4 类</span></div>
+      <div class="navitem" data-v="dict"><span class="ndot"></span><span>名词解释管理</span><span class="num" id="n-dict">0 条</span></div>
+      <div class="navitem" data-v="skillnote"><span class="ndot"></span><span>Skill 说明编辑</span><span class="num" id="n-skillnote">0 条</span></div>
+      <div class="navitem" data-v="scan"><span class="ndot"></span><span>智能扫描设置</span><span class="num" id="n-scan">0 条</span></div>
+      <div class="navitem" data-v="rules"><span class="ndot"></span><span>录入规则</span><span class="num">3 条</span></div>
+      <div class="navitem" data-v="exp"><span class="ndot"></span><span>导出数据</span><span class="num">→</span></div>
+    </nav>
+    <div class="save-bar">改动自动保存 · <span class="saved" id="savemsg">已就绪</span></div>
+  </aside>
+  <main class="main">
+
+    <section class="view on" id="v-cats">
+      <div class="vh"><h1>软件分类标签管理</h1><span class="badge">分类管理 = 标签管理</span></div>
+      <p class="vsub">标签由助手按规则预设好，你只能<b>勾选启用</b>或<b>删掉不准确的</b>，不能自己编新标签。下载的东西带哪些标签，就自动归到哪一类。下面的「试分类」可以验证效果。</p>
+      <div class="sec-h">五个分类的标签</div>
+      <div class="cats" id="cats"></div>
+      <div class="sec-h">试分类 · 看标签会把东西归到哪一类</div>
+      <div class="trybox">
+        <div class="tryrow">
+          <input id="tryInput" placeholder="输入标签，用逗号或空格隔开，例如：exe安装包, 双击打开">
+          <button class="btn pri" id="tryBtn">试分类</button>
+        </div>
+        <div class="quick" id="quick"></div>
+        <div class="result" id="result"></div>
+      </div>
+      <div class="note"><b>规则：</b>它带的标签命中哪一类最多，就归到哪一类；一个都没命中就进「其他」兜底。命中数并列时，依次按 插件与连接器 → 开发工具 → 应用软件 取。想加标签，只能从每类下方的预设库勾选。</div>
+    </section>
+
+    <section class="view" id="v-dict">
+      <div class="vh"><h1>名词解释管理</h1><span class="badge">增删改查 · 每次都需确认</span></div>
+      <p class="vsub">这份词条就是主程序 <b>data.js</b> 里那一份，前台两个视图读的都是它，所以这里的条数、解释跟前台完全一致。改完点卡片右上角的铅笔保存、点垃圾桶删除，然后点左侧「导出数据」生成内容发给我，我写回 <b>data.js</b> 后前台立刻变——浏览器打不开硬盘上的文件，这一步必须我来做。前台「应用软件」视图不会把 37 条全摆出来，只挑软件资料里真正出现过的，所以看起来是 15 条。</p>
+      <p class="vsub" id="dictStat" style="font-weight:600;color:var(--accent)"></p>
+      <div class="tabs" id="dictTabs"></div>
+      <p class="dict-note" id="dictNote"></p>
+      <div class="dicts" id="dictList"></div>
+      <div class="addterm">
+        <input class="w" id="newTermW" placeholder="新名词，例如：硬链接">
+        <input class="d" id="newTermD" placeholder="解释，例如：同一份文件的两个名字">
+        <button class="btn pri" id="addTermBtn">新增名词（需确认）</button>
+      </div>
+    </section>
+
+    <section class="view" id="v-skillnote">
+      <div class="vh"><h1>Skill 说明编辑</h1><span class="badge">自己写中文 · 不用翻译软件</span></div>
+      <p class="vsub">这里列出电脑里扫到的 Skill。<b>作者原文</b>是它自己带的说明，改不了；下面的输入框是<b>你自己写的卡片概述</b>，会显示在前台卡片上。写得看不懂就先复制原文去翻译，再贴回来。<b>留空就用作者原文</b>，填了就用你写的。改完自动写回 data.js，前台刷新即可看到。</p>
+      <div class="sa-filters"><input id="snSearch" placeholder="搜名字或作者原文"><button class="btn sm" id="snReload">重新要清单</button></div>
+      <div id="snList"></div>
+    </section>
+
+    <section class="view" id="v-scan">
+      <div class="vh"><h1>智能扫描设置</h1><span class="badge">前后台共用 data.js</span></div>
+      <p class="vsub">这里控制前台「智能扫描分析」显示什么，以及扫描用的规则库。设置和规则只有一份，存在主程序 <b>data.js</b> 里。后台改完点「导出数据」发给我写回，前台才真正生效。</p>
+      <div class="scanadm">
+        <div class="sa-block" id="saCleanBlock">
+          <div class="sa-h">开发者清理工具</div>
+          <div class="sa-sub">默认关闭。普通用户永远看不到清理按钮；只有你在后台输入正确口令开启后，前台才出现勾选与清单。</div>
+          <div class="sa-row">
+            <span class="sa-name">开发者口令</span>
+            <span class="sa-pw"><span class="sa-dots" id="saPwDots">••••••••••••</span><button class="btn sm" id="saPwCopy">复制</button></span>
+            <span class="sa-desc">明文存在 data.js，界面只显示圆点。开启开关前需先验证口令。</span>
+          </div>
+          <div class="sa-row">
+            <span class="sa-name">验证口令</span>
+            <input class="sa-input" id="saPwInput" type="password" placeholder="输入口令后点验证">
+            <button class="btn sm" id="saPwCheck">验证</button>
+            <span class="sa-desc" id="saPwState">未验证 · 每次打开后台都要重新验证</span>
+          </div>
+          <div class="sa-row">
+            <span class="sa-name">启用开发者清理工具</span>
+            <span class="sa-toggle" id="saDevToggle"></span>
+            <span class="sa-badge gray" id="saDevBadge">已关闭</span>
+            <span class="sa-desc">开启后前台多出复选框与「生成清理清单」。开启不会删除任何文件。</span>
+          </div>
+          <div class="sa-mode" id="saMode"></div>
+        </div>
+        <div class="sa-block">
+          <div class="sa-h">扫描规则管理</div>
+          <div class="sa-sub">全部判断依据都在这里。内置规则只能改显示文案和档位、可以停用，不能删；自定义规则可以改可以删。停用后前台不再用这条判断。</div>
+          <div class="sa-filters">
+            <input id="saRuleSearch" placeholder="搜规则名、解释或匹配词">
+            <select id="saRuleSource"><option value="all">全部来源</option><option value="builtin">内置</option><option value="custom">自定义</option></select>
+            <select id="saRuleRisk"><option value="all">全部档位</option></select>
+            <button class="btn sm pri" id="saRuleNew">新增自定义规则</button>
+          </div>
+          <div class="sa-rules"><table class="sa-table">
+            <thead><tr><th style="width:150px">规则名</th><th style="width:64px">类型</th><th style="width:88px">风险档</th><th>一句话解释</th><th style="width:70px">来源</th><th style="width:150px">操作</th></tr></thead>
+            <tbody id="saRuleBody"></tbody>
+          </table></div>
+          <div class="sa-count" id="saRuleCount"></div>
+        </div>
+        <div class="sa-block" id="saFormBlock" style="display:none">
+          <div class="sa-h" id="saFormTitle">新增自定义规则</div>
+          <div class="sa-sub">匹配类型选「扩展名」时，名称要带点，比如 .log。保存后要导出写回，前台才会用这条。</div>
+          <div class="sa-form">
+            <label>匹配类型<select id="fType"><option value="dir">目录名</option><option value="file">文件名</option><option value="ext">扩展名</option></select></label>
+            <label>名称或模式<input id="fName" placeholder="例如 node_modules 或 .log"></label>
+            <label>规则名<input id="fTitle" placeholder="例如 前端依赖包"></label>
+            <label>风险档<select id="fRisk"></select></label>
+            <label class="full">是什么 / 干什么用<textarea id="fWhat" placeholder="一句话说清它是什么"></textarea></label>
+            <label class="full">为什么会有<textarea id="fWhy" placeholder="谁生成的、什么时候生成"></textarea></label>
+            <label class="full">删了会怎样<textarea id="fConsequence" placeholder="删掉之后会发生什么"></textarea></label>
+            <label class="full">怎么恢复<textarea id="fRecover" placeholder="删错了怎么找回来"></textarea></label>
+            <label class="full">相关知识<textarea id="fLearn" placeholder="补一句大白话知识"></textarea></label>
+            <div class="sa-form-ops"><button class="btn pri sm" id="saRuleSave">保存规则（需确认）</button><button class="btn sm" id="saRuleCancel">取消</button></div>
+          </div>
+        </div>
+        <div class="sa-block">
+          <div class="sa-h">扫描排除目录</div>
+          <div class="sa-sub">填进去的路径扫描时直接跳过。游戏盘、视频素材这类又大又无关的，放这里能快很多。</div>
+          <div class="sa-filters"><input id="saExInput" placeholder="完整路径，例如 D:\游戏"><button class="btn sm pri" id="saExAdd">添加（需确认）</button></div>
+          <div id="saExList"></div>
+        </div>
+        <div class="sa-block">
+          <div class="sa-h">档位文案</div>
+          <div class="sa-sub">只改前台看到的显示名和说明，不改判定逻辑。比如把「可安全删除」改成「可删」。</div>
+          <div id="saRiskList"></div>
+        </div>
+        <div class="sa-block">
+          <div class="sa-h">数据对账</div>
+          <div class="sa-sub">一眼看出后台与前台读的是不是同一份。数字来自主程序 data.js，改动后状态会变成「有改动待写回」。</div>
+          <div class="sa-stats" id="saStats"></div>
+          <div class="sa-note" id="saNote"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="v-rules">
+      <div class="vh"><h1>录入规则</h1><span class="badge">针对表格字段</span></div>
+      <p class="vsub">这些规则管的是「一个环境项怎么记地址」，跟分类无关。每次录入按这三条判断该记哪个字段。</p>
+      <div class="sec-h">三条规则</div>
+      <div class="rules" id="rules"></div>
+      <div class="sec-h">一个环境项的三个位置字段</div>
+      <table>
+        <thead><tr><th style="width:130px">字段</th><th style="width:110px">什么时候填</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td><code>path</code></td><td>必填</td><td>入口位置。程序从这里读，你点链接也是打开这里。</td></tr>
+          <tr><td><code>realPath</code></td><td>复用本体时</td><td>本体位置。东西是共用的、仓库里已有，记仓库那一份的真身位置。</td></tr>
+          <tr><td><code>kernelPath</code></td><td>有内核时</td><td>内核位置。像 Electron 带独立内核的，另外记内核原件在哪。</td></tr>
+        </tbody>
+      </table>
+      <div class="note"><b>举例：</b>electron-builder 复用仓库本体 → 填 realPath；Electron 是复制的独立一份、带内核 → 填 path + kernelPath。</div>
+    </section>
+
+    <section class="view" id="v-exp">
+      <div class="vh"><h1>导出数据</h1><span class="badge">给助手并进主程序</span></div>
+      <p class="vsub">这里改的内容先存在浏览器本地。点生成后，把下面全部内容复制发给助手，助手就能把你的分类、标签、名词解释，以及智能扫描的设置和规则写进主程序的 data.js。</p>
+      <div class="exp">
+        <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+          <button class="btn pri" id="genBtn">生成数据</button>
+          <button class="btn" id="copyBtn">复制全部</button>
+          <button class="btn dgr" id="resetBtn">恢复默认（需确认）</button>
+        </div>
+        <textarea class="exparea" id="expArea" placeholder="点「生成数据」后，这里会出现可复制的内容"></textarea>
+      </div>
+      <div class="note"><b>为什么要导出：</b>后台是独立预览页，改的是浏览器本地副本，不会自动写进正在用的 Probe。导出 → 发给助手 → 助手改 data.js → 才真正生效。下次重打包 exe 时会一起带进去。</div>
+    </section>
+
+  </main>
+</div>
+<div class="modal" id="modal">
+  <div class="mbox">
+    <div class="mt">请确认</div>
+    <div class="mtext" id="modalText"></div>
+    <div class="mops"><button class="btn" id="modalCancel">取消</button><button class="btn pri" id="modalOk">确定</button></div>
+  </div>
+</div>
+<div id="toast"></div>
+<script src="data.js"></script>
+<script>
+var KEY='wb_admin_v2';
+/* 主程序那份词条库（data.js）。后台不再自己存一套，全部读它 */
+var SRC=(window.WB_DATA&&window.WB_DATA.glossary)||null;
+var REV=(window.WB_DATA&&window.WB_DATA.glossaryRev)||0;
+/* 智能扫描那份数据，单独一套版本号，不和名词解释混用 */
+var SSRC=(window.WB_DATA&&window.WB_DATA.scanSettings)||null;
+var SREV=(window.WB_DATA&&window.WB_DATA.scanRev)||0;
+var SRULES=(window.WB_DATA&&window.WB_DATA.scanRules)||[];
+var SUPDATED=(window.WB_DATA&&window.WB_DATA.updated)||'';
+
+/* 预设标签库：只有这里面的标签能被勾选，不能在界面上自己编 */
+var PRESET={
+  app:['exe安装包','绿色版','源码部署','网页服务','本地服务','桌面程序','双击打开','客户端','图形界面','安装包','免安装'],
+  skill:['WorkBuddy技能','能力包','SKILL.md','口令触发','自动触发','提示词','技能卡片','上下文压缩'],
+  plugin:['MCP','连接器','插件','外部服务','API对接','数据源','专家包','工具集成','授权'],
+  tool:['命令行','运行环境','包管理器','编译器','SDK','依赖包','Node.js','pnpm','Git','构建工具','环境变量'],
+  other:['未分类','临时文件','杂项','兜底','文档资料']
+};
+/* 命中数并列时的优先顺序 */
+var PRIORITY=['skill','plugin','tool','app','other'];
+
+var DEFAULT={
+  cats:[
+    {id:'app',name:'应用软件',desc:'能双击打开、当作程序用。源码版、exe 版、绿色版都归这里。',tags:['exe安装包','绿色版','源码部署','网页服务','本地服务','桌面程序','双击打开','客户端','图形界面']},
+    {id:'skill',name:'AI Agent 客户端安装Skill',desc:'装进 WorkBuddy 的能力包，装上就会某项本领。',tags:['WorkBuddy技能','能力包','SKILL.md','口令触发','自动触发','提示词','技能卡片','上下文压缩']},
+    {id:'plugin',name:'插件与连接器',desc:'连接外部服务或专家角色，给 WorkBuddy 接能力。',tags:['MCP','连接器','插件','外部服务','API对接','数据源','专家包','工具集成','授权']},
+    {id:'tool',name:'开发工具',desc:'命令行工具与运行环境，一般给别的软件当底座。',tags:['命令行','运行环境','包管理器','编译器','SDK','依赖包','Node.js','pnpm','Git','构建工具','环境变量']},
+    {id:'other',name:'其他',desc:'以上都不是时的兜底，保证任何新东西都有地方放。',tags:['未分类','临时文件','杂项','兜底','文档资料']}
+  ],
+  dict:(function(){
+    var g=window.WB_DATA&&window.WB_DATA.glossary;
+    if(g&&Object.keys(g).length)return JSON.parse(JSON.stringify(g));
+    return {
+    app:[['源码','软件的原始配方，要加工才能用'],['端口','软件在这台电脑的门牌号'],['构建','把源码变成能打开的网页'],['服务','软件在后台一直运行，你才能用浏览器访问'],['pnpm','装东西用的工具']],
+    skill:[['Skill','给 WorkBuddy 加的一项本领，装上就会'],['token','AI 读写的字数单位，越少越省'],['上下文','AI 当前记住的聊天内容'],['触发词','你说这句话，它就自动干活'],['自动触发','不用你说，它自己判断何时干活']],
+    plugin:[['MCP','让 AI 连接外部工具的一种标准方式'],['连接器','把外部服务接进来的通道'],['接口','两个程序之间对话的约定'],['授权','允许访问某个服务的许可'],['专家包','封装好的专业角色和方法']],
+    tool:[['硬链接','同一份文件的两个名字，不额外占空间'],['本体','文件真正的那一份，入口只是指向它'],['内核','软件里真正干活的那一大块核心程序'],['环境变量','告诉程序去哪找东西的系统设置'],['仓库','所有包统一存放、共用的地方']],
+    other:[['路径','文件在电脑上的位置'],['缓存','提前存好的一份，下次用不用重新下载']]
+  };
+  })(),
+  rules:[
+    {t:'复用本体 → 写本体位置',d:'这个东西仓库里已经有了，就记仓库里那一份的位置，不用记项目里的入口。',c:'realPath'},
+    {t:'新装 → 写新装地址',d:'这次是真新装的，记它实际装到的位置——你打开能看到的那个地址。',c:'path'},
+    {t:'有内核 → 标明内核位置',d:'带独立内核的软件（比如 Electron），除了入口，还要把内核原件位置标出来。',c:'kernelPath'}
+  ],
+  scan: SSRC?clone(SSRC):{
+    hasCleanTool:true, devCleanEnabled:false, devPassword:'probe-dev-2026',
+    excludeDirs:[], riskLabels:{safe:'可安全删除',careful:'谨慎',keep:'别动',unknown:'未识别'},
+    riskDesc:{safe:'纯缓存或依赖，能自动重建，删了不影响使用',careful:'删了会丢内容，但不影响系统运行',keep:'系统或项目必需，动了会出问题',unknown:'规则库里没有这条，Probe 不随便下结论'}
+  },
+  scanRules: SRULES?clone(SRULES):[],
+  skillNotes: (window.WB_DATA&&window.WB_DATA.skillNotes)?JSON.parse(JSON.stringify(window.WB_DATA.skillNotes)):{}
+};
+function clone(o){return JSON.parse(JSON.stringify(o))}
+function load(){
+  try{
+    var s=localStorage.getItem(KEY);
+    if(s){
+      var d=JSON.parse(s);
+      if(d&&d.cats&&d.dict){
+        d._cleaned=0;
+        // 分类名以本版为准：后台管理里叫「AI Agent 客户端安装Skill」（前台导航另显示 AI Agent skill）
+        d.cats.forEach(function(c){if(c.id==='skill')c.name='AI Agent 客户端安装Skill';});
+        d.cats.forEach(function(c){
+          var pool=PRESET[c.id]||[],before=(c.tags||[]).length;
+          c.tags=(c.tags||[]).filter(function(t){return pool.indexOf(t)>=0});
+          d._cleaned+=before-c.tags.length;
+        });
+        // 词条以主程序 data.js 为准：主程序那份改过版本号，就整份同步过来，
+        // 避免后台还留着旧的 22 条、前台已经在用新的 37 条。
+        if(SRC && d._rev!==REV){
+          d.dict=JSON.parse(JSON.stringify(SRC));
+          d._rev=REV;
+          d._synced=1;
+        }
+        // 扫描设置与规则：独立的 scanRev，不动名词解释那份
+        if(SSRC && d._scanRev!==SREV){
+          d.scan=JSON.parse(JSON.stringify(SSRC));
+          d.scanRules=JSON.parse(JSON.stringify(SRULES));
+          d._scanRev=SREV;
+          d._scanSynced=1;
+        }
+        if(!d.scan)d.scan=clone(DEFAULT.scan);
+        if(!d.scanRules)d.scanRules=clone(SRULES);
+        // Skill 说明以 data.js 为准：所有改动都会立刻写回，浏览器缓存只当临时副本
+        d.skillNotes=clone(DEFAULT.skillNotes);
+        return d;
+      }
+    }
+  }catch(e){}
+  return clone(DEFAULT);
+}
+var S=load();
+function save(){try{S._rev=REV;S._scanRev=SREV;localStorage.setItem(KEY,JSON.stringify(S));document.getElementById('savemsg').textContent='已保存 '+new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})}catch(e){document.getElementById('savemsg').textContent='保存失败：'+e.message}
+  pushToDisk();}
+
+/* ---------- 直通 data.js：改完立刻生效，不用再导出 ---------- */
+var pushing=false;
+var READY=false;   // 页面刚打开时那次初始化保存不往 data.js 写，只存本地
+function adminPayload(){
+  return {
+    categories:S.cats,
+    glossary:S.dict,
+    scanSettings:S.scan,
+    scanRules:S.scanRules,
+    skillNotes:S.skillNotes,
+    glossaryRev:REV+1,
+    scanRev:SREV+1
+  };
+}
+function pushToDisk(){
+  if(!READY)return;                  // 打开页面时的初始化保存，不写 data.js
+  if(pushing)return;
+  var self=window.wbAPI;
+  if(self&&self.saveAdmin){          // 后台单独跑在客户端里
+    pushing=true;
+    self.saveAdmin(adminPayload()).then(donePush).catch(function(e){pushing=false;pushMsg('写入失败：'+(e&&e.message||e),true)});
+    return;
+  }
+  if(window.parent&&window.parent!==window){   // 后台嵌在主界面里：交给主界面转交客户端
+    pushing=true;
+    try{window.parent.postMessage({type:'wb-admin-save',payload:adminPayload()},'*')}
+    catch(e){pushing=false}
+    setTimeout(function(){if(pushing){pushing=false;pushMsg('没有连上客户端，改动只存在浏览器里',true)}},1500);
+  }
+}
+function donePush(r){
+  pushing=false;
+  if(r&&r.ok){pushMsg('已写进 data.js'+(r.changed&&r.changed.length?'（'+r.changed.join('、')+'）':''))}
+  else{pushMsg('写入失败：'+((r&&r.error)||'未知原因'),true)}
+}
+function pushMsg(text,isErr){
+  var el=document.getElementById('savemsg');
+  if(!el)return;
+  el.textContent=text;
+  el.style.color=isErr?'var(--danger)':'var(--ok)';
+  clearTimeout(pushMsg._t);
+  pushMsg._t=setTimeout(function(){el.style.color=''},4000);
+}
+window.addEventListener('message',function(e){
+  var d=e.data||{};
+  if(d.type==='wb-admin-saved'){donePush(d.result)}
+  if(d.type==='wb-skill-list'){SKILL_LIST=d.skills||[];renderSkillNotes()}
+});
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function toast(t){var x=document.getElementById('toast');x.textContent=t;x.classList.add('on');clearTimeout(toast._t);toast._t=setTimeout(function(){x.classList.remove('on')},1800)}
+function ask(msg,onOk){
+  document.getElementById('modalText').textContent=msg;
+  var m=document.getElementById('modal');m.style.display='flex';
+  document.getElementById('modalOk').onclick=function(){m.style.display='none';onOk()};
+  document.getElementById('modalCancel').onclick=function(){m.style.display='none'};
+}
+function go(v){
+  document.querySelectorAll('.view').forEach(function(e){e.classList.toggle('on',e.id==='v-'+v)});
+  document.querySelectorAll('.navitem').forEach(function(e){e.classList.toggle('on',e.dataset.v===v)});
+}
+document.querySelectorAll('.navitem').forEach(function(e){e.addEventListener('click',function(){go(e.dataset.v)})});
+
+/* ---------- Skill 说明编辑：前台送清单过来，用户自己写中文 ---------- */
+var SKILL_LIST=[];
+function askSkillList(){
+  try{window.parent.postMessage({type:'wb-skill-list-ask'},'*')}catch(e){}
+}
+function snKey(sk){return sk&&(sk.key||sk.dir||sk.name)||''}
+function snHue(name){var h=0,s=String(name||'');for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))%360;return h;}
+function renderSkillNotes(){
+  var box=document.getElementById('snList');if(!box)return;
+  var q=(document.getElementById('snSearch').value||'').trim().toLowerCase();
+  var list=SKILL_LIST.filter(function(s){
+    if(!q)return true;
+    return (snKey(s)+' '+s.name+' '+(s.desc||'')).toLowerCase().indexOf(q)>=0;
+  });
+  var notes=S.skillNotes||(S.skillNotes={});
+  document.getElementById('n-skillnote').textContent=list.length+' 条';
+  if(!list.length){
+    box.innerHTML='<div class="note">还没收到 Skill 清单。点「重新要清单」，或先到前台 Skill 页让 Probe 扫一遍再回来。</div>';
+    return;
+  }
+  var cards=list.map(function(s){
+    var k=snKey(s), n=notes[k]||{}, nm=s.name||k;
+    var hue=snHue(nm);
+    var ico=s.icon
+      ? '<img src="'+s.icon+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:9px">'
+      : '<span style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;border-radius:9px;'+
+        'background:hsl('+hue+',52%,90%);color:hsl('+hue+',48%,30%);font-weight:800;font-size:17px">'+
+        esc(nm.charAt(0).toUpperCase())+'</span>';
+    return '<div class="sncard">'+
+      '<div class="snhead"><div class="snico">'+ico+'</div>'+
+        '<div class="sntitle"><div class="snname">'+esc(nm)+'</div>'+
+          '<div class="snlead" title="'+esc(n.lead||s.desc||'')+'">'+esc(n.lead||s.desc||'（这个 skill 没带说明）')+'</div></div></div>'+
+      '<div class="snorig"><label>作者原文（改不了）'+
+        '<textarea class="snorigbox" readonly rows="4" title="这是 Skill 自带的说明，只读，改不了">'+esc(s.desc||'（这个 skill 没带说明）')+'</textarea></label></div>'+
+      '<div class="snedit"><label>卡片概述（留空 = 用作者原文）'+
+        '<textarea data-sn="'+esc(k)+'" data-f="lead" placeholder="一句话说清它是干什么的，显示在卡片上">'+esc(n.lead||'')+'</textarea></label></div>'+
+      '</div>';
+  });
+  var cols=[[],[]];
+  cards.forEach(function(c,i){cols[i%2].push(c);});
+  box.innerHTML='<div class="sncol">'+cols[0].join('')+'</div><div class="sncol">'+cols[1].join('')+'</div>';
+  box.querySelectorAll('textarea[data-sn]').forEach(function(t){
+    t.addEventListener('change',function(){
+      var k=t.getAttribute('data-sn'), f=t.getAttribute('data-f'), v=t.value;
+      if(!S.skillNotes)S.skillNotes={};
+      if(!S.skillNotes[k])S.skillNotes[k]={};
+      if(v)S.skillNotes[k][f]=v; else delete S.skillNotes[k][f];
+      if(!Object.keys(S.skillNotes[k]).length)delete S.skillNotes[k];
+      save();toast('已保存：卡片概述');
+    });
+  });
+}
+document.addEventListener('DOMContentLoaded',function(){
+  var a=document.getElementById('snSearch'),b=document.getElementById('snReload');
+  if(a)a.addEventListener('input',renderSkillNotes);
+  if(b)b.addEventListener('click',function(){askSkillList();toast('已向前台要清单')});
+});
+askSkillList();
+
+/* ---------- 分类与标签 ---------- */
+function renderCats(){
+  // 客户端安装的 Skill 不再走后台这条线：这一类只留数据给前台导航，后台不显示
+  document.getElementById('cats').innerHTML=S.cats.map(function(c,i){
+    if(c.id==='skill')return '';
+    var tags=c.tags.map(function(t,j){
+      return '<span class="tag"><b>'+esc(t)+'</b><button class="x" data-cat="'+i+'" data-tag="'+j+'" title="删除标签">×</button></span>';
+    }).join('')||'<span class="empty">已清空，可从下方预设库勾回来</span>';
+    var pool=(PRESET[c.id]||[]).filter(function(t){return c.tags.indexOf(t)<0});
+    var poolHtml=pool.length?pool.map(function(t){
+      return '<label class="pooltag"><input type="checkbox" data-pool="'+i+'" value="'+esc(t)+'"><span>'+esc(t)+'</span></label>';
+    }).join(''):'<span class="empty">预设标签已全部启用</span>';
+    var sws=SW.filter(function(s){return s.cat===c.id});
+    var swHtml;
+    if(!SWREADY){
+      swHtml='<div class="sw-empty">正在读取主表…</div>';
+    }else if(!sws.length){
+      swHtml='<div class="sw-empty">'+(c.id==='skill'
+        ? '这一类还没录入 Skill。去前台点「检测新装软件」，它会连 Skill 一起扫出来。'
+        : (SWOFFLINE?'现在不在客户端里，读不到主表里的软件清单。':'这一类还没有登记软件。去前台点「检测新装软件」录入。'))+'</div>';
+    }else{
+      swHtml=sws.map(function(s){
+        var ver=s.version?'v'+String(s.version).replace(/^v/i,''):'';
+        return '<span class="sw-pill'+(SEL[s.id]?' sel':'')+'" data-pid="'+esc(s.id)+'" data-pcat="'+esc(c.id)+'" title="点一下选中，右键批量删">'+
+          '<span class="sw-av">'+esc(String(s.name||'?').charAt(0))+'</span>'+
+          '<span class="sw-tx"><span class="sw-l1"><span class="sw-nm">'+esc(s.name)+'</span>'+
+          (ver?'<span class="sw-v">'+esc(ver)+'</span>':'')+'</span>'+
+          '<span class="sw-meta">'+(s.installDate?esc(s.installDate):'')+'</span></span>'+
+          '<button class="sw-del" data-del="'+esc(s.id)+'" data-nm="'+esc(s.name)+'" title="从账本里删掉">×</button></span>';
+      }).join('');
+    }
+    return '<div class="cat" data-c="'+c.id+'"><div class="cat-top"><div class="cat-ico">'+esc(c.name.charAt(0))+'</div>'+
+      '<div class="cat-name">'+esc(c.name)+'</div><div class="cat-num">'+c.tags.length+' 个标签 · '+sws.length+(c.id==='skill'?' 个':' 款')+'</div></div>'+
+      '<div class="cat-desc">'+esc(c.desc)+'</div><div class="tags">'+tags+'</div>'+
+      '<div class="pool-h">从预设标签库勾选（只能选，不能自己编）</div><div class="pool">'+poolHtml+'</div>'+
+      '<div class="sw-h"><span>这一类下的软件（和前台一一对应，删掉前台就没了）</span>'+
+      '<span class="sw-tip">点一下选中 · 右键批量删</span></div><div class="sw-list">'+swHtml+'</div></div>';
+  }).join('');
+  document.getElementById('quick').innerHTML='<span>点标签快速试：</span>'+S.cats.filter(function(c){return c.id!=='skill'}).slice(0,4).map(function(c){return c.tags.slice(0,2).map(function(t){return '<button class="qtag" data-q="'+esc(t)+'">'+esc(t)+'</button>'}).join('')}).join('');
+  document.getElementById('n-cats').textContent=S.cats.filter(function(c){return c.id!=='skill'}).length+' 类';
+}
+/* ---------- 和前台通信：读主表软件清单 / 删软件 ---------- */
+var SW=[],SWREADY=false,SWOFFLINE=false,swTries=0;
+var SEL={};   // 已选中的软件 id，右键批量删除用
+function askSoftware(){
+  if(window.parent&&window.parent!==window){
+    window.parent.postMessage({type:'wb-get-software'},'*');
+    if(!SWREADY&&swTries<4){                         // 前台可能还没准备好，重试几次
+      swTries++;
+      setTimeout(function(){if(!SWREADY)askSoftware()},700);
+    }
+  }else{
+    SWREADY=true;SWOFFLINE=true;renderCats();
+  }
+}
+window.addEventListener('message',function(e){
+  var d=e.data||{};
+  if(d.type==='wb-refresh-software'){swTries=0;askSoftware();return}
+  if(d.type==='wb-software'){
+    SW=d.list||[];SWREADY=true;SWOFFLINE=!!d.offline;
+    var alive={};(SW).forEach(function(s){alive[s.id]=1});
+    Object.keys(SEL).forEach(function(k){if(!alive[k])delete SEL[k]});   // 删掉的自动取消选中
+    renderCats();
+  }
+  if(d.type==='wb-action'){
+    if(d.ok){toast('已删除，前台已同步');SEL={};}
+    else toast(d.error||'删除失败');
+    askSoftware();
+  }
+});
+
+var catsEl=document.getElementById('cats');
+catsEl.addEventListener('click',function(e){
+  var del=e.target.closest?e.target.closest('[data-del]'):null;
+  if(del){
+    var id=del.dataset.del,nm=del.dataset.nm||'这款软件';
+    ask('确定把「'+nm+'」从主表里删掉？\n\n删掉后：前台所有分类里都不再显示它；\n下次点「检测新装软件」会重新问你录不录入。',function(){
+      if(window.parent&&window.parent!==window){
+        window.parent.postMessage({type:'wb-delete-software',id:id},'*');
+      }else{
+        toast('要在客户端里打开才能删');
+      }
+    });
+    return;
+  }
+  var pill=e.target.closest?e.target.closest('.sw-pill'):null;
+  if(pill){
+    var pid=pill.dataset.pid;
+    if(SEL[pid])delete SEL[pid];else SEL[pid]=true;
+    pill.classList.toggle('sel',!!SEL[pid]);
+    return;
+  }
+  if(!e.target.classList.contains('x'))return;
+  var i=+e.target.dataset.cat,j=+e.target.dataset.tag,t=S.cats[i].tags[j];
+  ask('确定从「'+S.cats[i].name+'」删除标签「'+t+'」？\n删掉后还能在下方预设库重新勾选。',function(){
+    S.cats[i].tags.splice(j,1);save();renderCats();toast('已删除标签：'+t);
+  });
+});
+catsEl.addEventListener('change',function(e){
+  var el=e.target;
+  if(!el.hasAttribute('data-pool'))return;
+  var i=+el.dataset.pool,t=el.value;
+  ask('确定给「'+S.cats[i].name+'」添加标签「'+t+'」？',function(){
+    if(S.cats[i].tags.indexOf(t)<0)S.cats[i].tags.push(t);
+    save();renderCats();toast('已添加标签：'+t);
+  });
+});
+document.getElementById('quick').addEventListener('click',function(e){
+  if(e.target.classList.contains('qtag')){
+    var inp=document.getElementById('tryInput');
+    inp.value=(inp.value?inp.value.replace(/[,，\s]+$/,'')+', ':'')+e.target.dataset.q;
+    inp.focus();
+  }
+});
+function classify(){
+  var raw=document.getElementById('tryInput').value||'';
+  var tags=raw.split(/[,，、\s]+/).map(function(x){return x.trim()}).filter(Boolean);
+  var box=document.getElementById('result');
+  if(!tags.length){box.className='result show';box.innerHTML='<span class="reason">先输入一些标签，或用上面的快速标签。</span>';return}
+  var score=S.cats.map(function(c){
+    return {c:c,hit:c.tags.filter(function(t){return tags.indexOf(t)>=0})};
+  });
+  var max=Math.max.apply(null,score.map(function(s){return s.hit.length}));
+  var win=score.filter(function(s){return s.hit.length===max});
+  var target,cause;
+  if(max===0){target=S.cats.filter(function(c){return c.id==='other'})[0];cause='这些标签一个都没命中，按规则进「其他」兜底。';}
+  else if(win.length>1){
+    win.sort(function(a,b){return PRIORITY.indexOf(a.c.id)-PRIORITY.indexOf(b.c.id)});
+    target=win[0].c;
+    cause='有 '+win.length+' 类命中数相同（各 '+max+' 个），按关键类别顺序取「'+target.name+'」。';
+  }else{target=win[0].c;cause='命中 '+max+' 个标签，是命中最多的一类。';}
+  var sb=score.map(function(s){return '<span class="sc'+(s.hit.length?' hit':'')+'">'+esc(s.c.name)+' '+s.hit.length+'</span>'}).join('');
+  box.className='result show';
+  box.innerHTML='<div class="reason">输入标签：'+tags.map(esc).join(' / ')+'</div>'+
+    '<div class="win">→ 归到「'+esc(target.name)+'」</div>'+
+    '<div class="reason">'+esc(cause)+'</div><div class="scorebar">'+sb+'</div>';
+}
+document.getElementById('tryBtn').addEventListener('click',classify);
+document.getElementById('tryInput').addEventListener('keydown',function(e){if(e.key==='Enter')classify()});
+
+/* ---------- 名词解释（分组 = 前台实际的三处去处） ---------- */
+var dictView='app';
+
+function termList(){
+  var out=[];
+  Object.keys(S.dict).forEach(function(cid){
+    (S.dict[cid]||[]).forEach(function(p,i){out.push({w:p[0],d:p[1],cid:cid,i:i})});
+  });
+  return out;
+}
+/* 前台「应用软件」视图的挑词逻辑：拿软件资料去撞词条，撞上才显示 */
+function appHits(){
+  var W=window.WB_DATA,text='';
+  if(!W||!W.software)return [];
+  W.software.forEach(function(s){
+    ['env','dev','code'].forEach(function(k){
+      ((s[k]&&s[k].items)||[]).forEach(function(it){
+        text+=' '+(it.name||'')+' '+(it.desc||'')+' '+(it.path||'');
+      });
+    });
+  });
+  text=text.toLowerCase();
+  return termList().filter(function(t){return text.indexOf(String(t.w).toLowerCase())>=0});
+}
+function skillList(){
+  return (S.dict.skill||[]).map(function(p,i){return {w:p[0],d:p[1],cid:'skill',i:i}});
+}
+function viewSets(){
+  var app=appHits(), skill=skillList(), seen={};
+  app.forEach(function(t){seen[t.w]=1});
+  skill.forEach(function(t){seen[t.w]=1});
+  var rest=termList().filter(function(t){return !seen[t.w]});
+  return [
+    {id:'app',name:'应用软件视图',list:app,
+     note:'前台这个视图不会全摆出来，只挑在软件资料里真正出现过的词；打开时前 6 个直接展开成卡片，其余排成名字按钮。'},
+    {id:'skill',name:'新装 Skill 视图',list:skill,
+     note:'前台这个视图固定显示下面这几条，全展开、没有按钮。'},
+    {id:'rest',name:'前台暂不显示',list:rest,
+     note:'这些词没有在软件资料里出现过，所以前台不显示；等哪天相关资料里写到了，它就会自动出现在上面那两组里。'}
+  ];
+}
+function findTerm(cid,word){
+  var arr=S.dict[cid]||[];
+  for(var i=0;i<arr.length;i++)if(arr[i][0]===word)return i;
+  return -1;
+}
+function renderDict(){
+  var sets=viewSets();
+  var cur=sets.filter(function(s){return s.id===dictView})[0]||sets[0];
+  document.getElementById('dictTabs').innerHTML=sets.map(function(s){
+    return '<button class="tab'+(s.id===dictView?' on':'')+'" data-dc="'+s.id+'">'+esc(s.name)+' ('+s.list.length+')</button>';
+  }).join('');
+  var note=document.getElementById('dictNote');if(note)note.textContent=cur.note;
+  document.getElementById('dictList').innerHTML=cur.list.length?cur.list.map(function(t){
+    return '<div class="dict" data-w="'+esc(t.w)+'" data-cid="'+t.cid+'">'+
+      '<input class="iw" value="'+esc(t.w)+'">'+
+      '<textarea class="id" rows="2">'+esc(t.d)+'</textarea>'+
+      '<div class="ops">'+
+        '<button class="icobtn" data-act="save" title="保存修改" aria-label="保存修改">'+
+          '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.5 2.5 0 0 0-3.5-3.5L4 16v4Z"/><path d="M13.5 6.5 17 10"/></svg></button>'+
+        '<button class="icobtn danger" data-act="del" title="删除" aria-label="删除">'+
+          '<svg viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V5h6v2"/><path d="M6.5 7l.9 12.5h9.2L17.5 7"/><path d="M10 11v5.5M14 11v5.5"/></svg></button>'+
+      '</div></div>';
+  }).join('') : '<div class="dict-empty">这一组里暂时没有词条。</div>';
+  // 解释可能两三行，按内容自动撑高，不裁切也不出滚动条
+  document.querySelectorAll('#dictList textarea.id').forEach(function(t){
+    t.style.height='auto';t.style.height=t.scrollHeight+'px';
+  });
+  var total=termList().length;
+  document.getElementById('n-dict').textContent=total+' 条';
+  var st=document.getElementById('dictStat');
+  if(st){
+    st.textContent='词条库共 '+total+' 条 · 前台「应用软件」显示 '+sets[0].list.length+' 条 · 「新装 Skill」显示 '+sets[1].list.length+' 条 · 来源 data.js'
+      +(REV?'（词条版本 '+REV+'）':'');
+  }
+}
+document.getElementById('dictTabs').addEventListener('click',function(e){
+  if(e.target.hasAttribute('data-dc')){dictView=e.target.dataset.dc;renderDict()}
+});
+var dictList=document.getElementById('dictList');
+dictList.addEventListener('input',function(e){
+  var card=e.target.closest('.dict');
+  if(card)card.classList.add('dirty');
+});
+dictList.addEventListener('click',function(e){
+  var btn=e.target.closest('[data-act]');if(!btn)return;
+  var card=btn.closest('.dict'),cid=card.dataset.cid,oldW=card.dataset.w;
+  var i=findTerm(cid,oldW);
+  if(i<0){toast('这个词条已经不在了，刷新一下页面');return}
+  var nw=card.querySelector('.iw').value.trim(),nd=card.querySelector('.id').value.trim();
+  if(!nw||!nd){toast('名词和解释都不能为空');return}
+  if(btn.dataset.act==='save'){
+    if(nw===oldW&&nd===S.dict[cid][i][1]){toast('没有改动');return}
+    ask('确定修改名词？\n\n名词：'+oldW+' → '+nw+'\n解释：'+S.dict[cid][i][1]+' → '+nd,function(){
+      S.dict[cid][i]=[nw,nd];save();renderDict();toast('已保存修改');
+    });
+  }else{
+    ask('确定删除名词「'+oldW+'」和它的解释？\n点取消就不会删除。',function(){
+      S.dict[cid].splice(i,1);save();renderDict();toast('已删除名词：'+oldW);
+    });
+  }
+});
+document.getElementById('addTermBtn').addEventListener('click',function(){
+  var w=document.getElementById('newTermW'),d=document.getElementById('newTermD');
+  var nw=(w.value||'').trim(),nd=(d.value||'').trim();
+  if(!nw||!nd){toast('名词和解释都要填');return}
+  ask('确定新增名词？\n\n名词：'+nw+'\n解释：'+nd,function(){
+    S.dict.app=S.dict.app||[];S.dict.app.push([nw,nd]);save();renderDict();
+    w.value='';d.value='';
+    var hit=appHits().filter(function(t){return t.w===nw}).length;
+    toast(hit?'已新增，前台会显示：'+nw:'已新增，但软件资料里还没出现这个词，前台暂不显示');
+  });
+});
+
+/* ---------- 智能扫描设置：开发者开关 / 口令 / 发布模式 / 对账 ---------- */
+var scanUnlocked=false;
+function scanModeText(){
+  var s=S.scan||{};
+  if(s.hasCleanTool===false)return '<b>无清理版</b>：这一版不提供清理工具，后台没有开关，前台也不会出现任何清理控件。';
+  if(s.devCleanEnabled)return '<b>开发者模式</b>：前台扫描结果里会出现复选框和「生成清理清单」。清单只列路径和恢复方法，不会替你删文件。';
+  return '<b>普通模式</b>：前台只有扫描、解释、风险分级、筛选和深入分析，没有任何清理控件。';
+}
+function scanDirty(){
+  return JSON.stringify(S.scan||{})!==JSON.stringify(SSRC||{})
+    || JSON.stringify(S.scanRules||[])!==JSON.stringify(SRULES||[]);
+}
+function renderScan(){
+  var s=S.scan||{},devOn=!!s.devCleanEnabled,has=s.hasCleanTool!==false;
+  // 无清理版：整块设置不渲染，别人看不出这个功能的存在
+  var block=document.getElementById('saCleanBlock');
+  if(block)block.style.display=has?'':'none';
+  var t=document.getElementById('saDevToggle');
+  if(t){
+    t.classList.toggle('on',devOn);
+    t.setAttribute('role','switch');t.setAttribute('aria-checked',devOn?'true':'false');
+    var b=document.getElementById('saDevBadge');
+    b.textContent=devOn?'已开启（开发者）':'已关闭';
+    b.className='sa-badge '+(devOn?'':'gray');
+  }
+  document.getElementById('saMode').innerHTML=scanModeText();
+  document.getElementById('saPwState').innerHTML=scanUnlocked
+    ? '<span class="sa-badge ok">本次已验证</span>'
+    : '未验证 · 每次打开后台都要重新验证';
+  document.getElementById('saPwDots').textContent='••••••••••••';
+  var dirty=scanDirty(),rules=S.scanRules||SRULES;
+  var stats=[
+    {k:'扫描规则',v:rules.length},
+    {k:'自定义规则',v:rules.filter(function(r){return r.custom}).length},
+    {k:'排除目录',v:(s.excludeDirs||[]).length},
+    {k:'当前状态',t:dirty?'有改动待写回':'已同步',cls:dirty?'warn':'ok'},
+    {k:'上次写回',v:SUPDATED||'未记录'}
+  ];
+  document.getElementById('saStats').innerHTML=stats.map(function(x){
+    return '<div class="sa-stat"><span>'+esc(x.k)+'</span>'+
+      (x.t?'<div class="st-txt sa-badge '+x.cls+'">'+x.t+'</div>':'<b>'+esc(String(x.v))+'</b>')+'</div>';
+  }).join('');
+  var ver=has?'有清理版':'无清理版';
+  document.getElementById('saNote').innerHTML=dirty
+    ? '（'+ver+'）扫描设置或规则有改动。到左侧「导出数据」点生成，把内容发给我写回 data.js，前台才会生效；写回后这里会显示「已同步」（scanRev '+SREV+' → '+(SREV+1)+'）。'
+    : '（'+ver+'）后台与 data.js 完全一致（scanRev '+SREV+'）。这里改的内容不会自动进主程序，必须走一次导出写回。';
+  document.getElementById('n-scan').textContent=rules.length+' 条';
+}
+function notifyScan(){
+  if(window.parent&&window.parent!==window){
+    try{window.parent.postMessage({type:'wb-scan-settings-changed'},'*')}catch(e){}
+  }
+}
+document.getElementById('saPwCheck').addEventListener('click',function(){
+  var v=document.getElementById('saPwInput').value||'';
+  if(v&&v===(S.scan&&S.scan.devPassword)){scanUnlocked=true;toast('口令正确，本次已解锁')}
+  else{scanUnlocked=false;toast('口令不对，再试一次')}
+  renderScan();
+});
+document.getElementById('saPwInput').addEventListener('keydown',function(e){
+  if(e.key==='Enter')document.getElementById('saPwCheck').click();
+});
+document.getElementById('saPwCopy').addEventListener('click',function(){
+  var v=(S.scan&&S.scan.devPassword)||'';
+  if(!v){toast('口令为空');return}
+  try{
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(v);
+    else{
+      var ta=document.createElement('textarea');ta.value=v;document.body.appendChild(ta);
+      ta.select();document.execCommand('copy');document.body.removeChild(ta);
+    }
+    toast('口令已复制');
+  }catch(e){toast('复制失败，请手动选中')}
+});
+document.getElementById('saDevToggle').addEventListener('click',function(){
+  if(!scanUnlocked){toast('先在上面输入口令并验证');return}
+  S.scan.devCleanEnabled=!S.scan.devCleanEnabled;
+  save();renderScan();notifyScan();
+  toast(S.scan.devCleanEnabled?'已开启开发者清理工具（写回后前台生效）':'已关闭开发者清理工具');
+});
+/* ---------- 扫描规则管理 / 自定义规则 / 排除目录 / 档位文案 ---------- */
+var ruleFilter={q:'',source:'all',risk:'all'},editingRule=null;
+function riskCls(r){return r==='safe'?'':r==='careful'?'warn':r==='keep'?'gray':''}
+function fillRiskSelects(){
+  var L=(S.scan&&S.scan.riskLabels)||{},ks=['safe','careful','keep','unknown'];
+  var opts=ks.map(function(k){return '<option value="'+k+'">'+(L[k]||k)+'</option>'}).join('');
+  document.getElementById('fRisk').innerHTML=opts;
+  var el=document.getElementById('saRuleRisk'),cur=ruleFilter.risk;
+  el.innerHTML='<option value="all">全部档位</option>'+opts;el.value=cur;
+}
+function findRule(id){return ((S.scanRules||[]).filter(function(r){return r.id===id})[0])||null}
+function renderRules(){
+  var body=document.getElementById('saRuleBody');if(!body)return;
+  var rules=S.scanRules||[],L=(S.scan&&S.scan.riskLabels)||{},q=ruleFilter.q.toLowerCase();
+  var rows=rules.filter(function(r){
+    if(ruleFilter.source==='custom'&&!r.custom)return false;
+    if(ruleFilter.source==='builtin'&&r.custom)return false;
+    if(ruleFilter.risk!=='all'&&r.risk!==ruleFilter.risk)return false;
+    if(q){
+      var t=String(r.title||'')+' '+String(r.what||'')+' '+String((r.match||{}).name||'')+' '+(r.tags||[]).join(' ');
+      if(t.toLowerCase().indexOf(q)<0)return false;
+    }
+    return true;
+  });
+  body.innerHTML=rows.map(function(r){
+    var m=r.match||{};
+    return '<tr data-id="'+esc(r.id)+'">'+
+      '<td class="sa-rule-nm">'+esc(r.title||'未命名')+(r.disabled?' <span class="sa-badge gray">已停用</span>':'')+'</td>'+
+      '<td>'+esc(m.type==='dir'?'目录':m.type==='ext'?'扩展名':'文件')+'</td>'+
+      '<td><span class="sa-badge '+riskCls(r.risk)+'">'+esc(L[r.risk]||r.risk)+'</span></td>'+
+      '<td class="sa-rule-d" title="'+esc(r.what||'')+'">'+esc(r.what||'')+'</td>'+
+      '<td>'+(r.custom?'<span class="sa-badge">自定义</span>':'内置')+'</td>'+
+      '<td><div class="sa-act">'+
+        '<button data-act="edit" data-id="'+esc(r.id)+'">改</button>'+
+        '<button data-act="toggle" data-id="'+esc(r.id)+'" class="'+(r.disabled?'on':'')+'">'+(r.disabled?'启用':'停用')+'</button>'+
+        (r.custom?'<button data-act="del" data-id="'+esc(r.id)+'" class="danger">删</button>':'')+
+      '</div></td></tr>';
+  }).join('')||'<tr><td colspan="6" style="color:var(--fg2);text-align:center;padding:18px">没有符合条件的规则</td></tr>';
+  document.getElementById('saRuleCount').textContent='显示 '+rows.length+' / '+rules.length+' 条 · 已停用 '+rules.filter(function(r){return r.disabled}).length+' 条';
+}
+function openRuleForm(r){
+  editingRule=r||null;
+  document.getElementById('saFormTitle').textContent=r?'编辑规则':'新增自定义规则';
+  var m=r?(r.match||{}):{};
+  document.getElementById('fType').value=m.type||'dir';
+  document.getElementById('fName').value=m.name||'';
+  document.getElementById('fTitle').value=r?(r.title||''):'';
+  document.getElementById('fRisk').value=r?(r.risk||'safe'):'safe';
+  ['what','why','consequence','recover','learn'].forEach(function(k){
+    document.getElementById('f'+k.charAt(0).toUpperCase()+k.slice(1)).value=r?(r[k]||''):'';
+  });
+  var b=document.getElementById('saFormBlock');
+  b.style.display='';b.scrollIntoView({block:'nearest'});
+}
+document.getElementById('saRuleBody').addEventListener('click',function(e){
+  var btn=e.target.closest?e.target.closest('[data-act]'):null;if(!btn)return;
+  var r=findRule(btn.dataset.id);if(!r)return;
+  var act=btn.dataset.act;
+  if(act==='edit'){openRuleForm(r);return}
+  if(act==='toggle'){
+    var turningOn=!!r.disabled;
+    ask('确定'+(turningOn?'启用':'停用')+'规则「'+r.title+'」？\n\n'+
+      (turningOn?'启用后前台恢复用这条判断。':'停用后前台不再用这条判断，命中的文件会落到「未识别」。')+
+      '\n\n需要导出写回后才生效。',function(){
+      if(turningOn)delete r.disabled;else r.disabled=true;
+      save();renderRules();renderScan();toast('已'+(turningOn?'启用':'停用')+'，记得导出写回');
+    });
+  }
+  if(act==='del'){
+    ask('确定删除自定义规则「'+r.title+'」？\n\n本页无法撤销，需要重新添加。导出写回后前台才生效。',function(){
+      S.scanRules=S.scanRules.filter(function(x){return x.id!==r.id});
+      save();renderRules();renderScan();toast('已删除规则');
+    });
+  }
+});
+document.getElementById('saRuleNew').addEventListener('click',function(){openRuleForm(null)});
+document.getElementById('saRuleCancel').addEventListener('click',function(){
+  document.getElementById('saFormBlock').style.display='none';editingRule=null;
+});
+document.getElementById('saRuleSave').addEventListener('click',function(){
+  var name=document.getElementById('fName').value.trim(),title=document.getElementById('fTitle').value.trim();
+  if(!name||!title){toast('名称和规则名都要填');return}
+  var data={
+    id:editingRule?editingRule.id:('c'+Date.now().toString(36)),
+    match:{type:document.getElementById('fType').value,name:name},
+    title:title,
+    what:document.getElementById('fWhat').value.trim(),
+    why:document.getElementById('fWhy').value.trim(),
+    risk:document.getElementById('fRisk').value,
+    consequence:document.getElementById('fConsequence').value.trim(),
+    recover:document.getElementById('fRecover').value.trim(),
+    learn:document.getElementById('fLearn').value.trim(),
+    tags:editingRule?(editingRule.tags||[]):['自定义'],
+    custom:editingRule?!!editingRule.custom:true
+  };
+  var wasEdit=!!editingRule;
+  ask('确定'+(wasEdit?'修改':'新增')+'规则「'+title+'」？\n\n导出写回后前台才会用这条。',function(){
+    S.scanRules=S.scanRules||[];
+    var i=S.scanRules.indexOf(editingRule);
+    if(i>=0)S.scanRules[i]=data;else S.scanRules.push(data);
+    save();renderRules();renderScan();
+    document.getElementById('saFormBlock').style.display='none';editingRule=null;
+    toast('已保存规则，记得导出写回');
+  });
+});
+document.getElementById('saRuleSearch').addEventListener('input',function(e){ruleFilter.q=e.target.value;renderRules()});
+document.getElementById('saRuleSource').addEventListener('change',function(e){ruleFilter.source=e.target.value;renderRules()});
+document.getElementById('saRuleRisk').addEventListener('change',function(e){ruleFilter.risk=e.target.value;renderRules()});
+
+/* 排除目录 */
+function renderExcludes(){
+  var list=(S.scan&&S.scan.excludeDirs)||[];
+  document.getElementById('saExList').innerHTML=list.length?list.map(function(p,i){
+    return '<div class="sa-ex" data-i="'+i+'"><code>'+esc(p)+'</code>'+
+      '<div class="sa-act"><button data-act="edit" data-i="'+i+'">改</button>'+
+      '<button data-act="del" data-i="'+i+'" class="danger">删</button></div></div>';
+  }).join(''):'<div class="empty" style="padding:10px 0">还没设置排除目录。</div>';
+}
+document.getElementById('saExAdd').addEventListener('click',function(){
+  var v=document.getElementById('saExInput').value.trim();
+  if(!v){toast('先填一个路径');return}
+  ask('确定排除「'+v+'」？\n\n扫描时会直接跳过这个路径。导出写回后才生效。',function(){
+    S.scan.excludeDirs=S.scan.excludeDirs||[];
+    if(S.scan.excludeDirs.indexOf(v)<0)S.scan.excludeDirs.push(v);
+    document.getElementById('saExInput').value='';
+    save();renderExcludes();renderScan();toast('已添加，记得导出写回');
+  });
+});
+document.getElementById('saExList').addEventListener('click',function(e){
+  var b=e.target.closest?e.target.closest('[data-act]'):null;if(!b)return;
+  var i=+b.dataset.i,list=(S.scan&&S.scan.excludeDirs)||[];
+  if(b.dataset.act==='del'){
+    ask('确定移除排除目录「'+list[i]+'」？',function(){
+      list.splice(i,1);save();renderExcludes();renderScan();toast('已移除');
+    });
+    return;
+  }
+  var row=b.closest('.sa-ex'),code=row&&row.querySelector('code');if(!code)return;
+  var inp=document.createElement('input');inp.value=list[i];
+  code.replaceWith(inp);inp.focus();inp.select();
+  var done=false;
+  var commit=function(){
+    if(done)return;done=true;
+    var v=inp.value.trim();
+    if(v&&v!==list[i]){list[i]=v;save();renderScan();toast('已修改')}
+    renderExcludes();
+  };
+  inp.addEventListener('blur',commit,{once:true});
+  inp.addEventListener('keydown',function(ev){if(ev.key==='Enter'){ev.preventDefault();commit()}});
+});
+
+/* 档位文案 */
+function renderRiskLabels(){
+  var L=(S.scan&&S.scan.riskLabels)||{},D=(S.scan&&S.scan.riskDesc)||{};
+  var def={safe:'可安全删除',careful:'谨慎',keep:'别动',unknown:'未识别'};
+  document.getElementById('saRiskList').innerHTML=['safe','careful','keep','unknown'].map(function(k){
+    return '<div class="sa-risk-row"><span class="sa-risk-k sa-badge '+riskCls(k)+'">'+esc(L[k]||def[k])+'</span>'+
+      '<input data-k="'+k+'" data-f="name" value="'+esc(L[k]||def[k])+'" title="前台显示的档位名">'+
+      '<input data-k="'+k+'" data-f="desc" value="'+esc(D[k]||'')+'" title="一句说明" placeholder="一句大白话说明"></div>';
+  }).join('');
+}
+document.getElementById('saRiskList').addEventListener('change',function(e){
+  var k=e.target.dataset.k,f=e.target.dataset.f;if(!k)return;
+  if(f==='name'){
+    S.scan.riskLabels=S.scan.riskLabels||{};S.scan.riskLabels[k]=e.target.value;
+    fillRiskSelects();renderRules();
+  }else{
+    S.scan.riskDesc=S.scan.riskDesc||{};S.scan.riskDesc[k]=e.target.value;
+  }
+  save();renderScan();toast('已修改，记得导出写回');
+});
+
+/* ---------- 录入规则（只读） ---------- */
+document.getElementById('rules').innerHTML=S.rules.map(function(r,i){
+  return '<div class="rule"><div class="rule-idx">'+(i+1)+'</div><div class="rule-b">'+
+    '<div class="rule-t">'+esc(r.t)+'</div><div class="rule-d">'+esc(r.d)+'</div>'+
+    '<div class="rule-code">填 '+esc(r.c)+'</div></div></div>';
+}).join('');
+
+/* ---------- 导出 / 恢复默认 ---------- */
+document.getElementById('genBtn').addEventListener('click',function(){
+  var out='/* 从后台导出 · '+new Date().toLocaleString('zh-CN')+' */\n'+
+    'categories: '+JSON.stringify(S.cats,null,2)+',\n'+
+    'glossary: '+JSON.stringify(S.dict,null,2)+',\n'+
+    'scanSettings: '+JSON.stringify(S.scan||DEFAULT.scan,null,2)+',\n'+
+    'scanRules: '+JSON.stringify(S.scanRules||SRULES,null,2)+',\n'+
+    'scanRev: '+(SREV+1)+'\n';
+  document.getElementById('expArea').value=out;toast('已生成，复制发给助手');
+});
+document.getElementById('copyBtn').addEventListener('click',function(){
+  var a=document.getElementById('expArea');
+  if(!a.value){toast('先点生成数据');return}
+  a.select();
+  try{document.execCommand('copy');toast('已复制')}catch(e){toast('请手动选中复制')}
+});
+document.getElementById('resetBtn').addEventListener('click',function(){
+  ask('确定恢复默认？\n\n你改过的标签启用状态和名词解释会全部丢失，且无法在本页撤销。\n点取消则保持不变。',function(){
+    S=clone(DEFAULT);fillRiskSelects();renderRules();renderExcludes();renderRiskLabels();
+    renderCats();renderDict();renderScan();toast('已恢复默认');
+  });
+});
+
+/* 跟随主界面的深色 / 浅色 */
+window.addEventListener('message',function(e){
+  var d=e.data||{};
+  if(d.type==='wb-theme')document.documentElement.setAttribute('data-theme',d.theme||'light');
+});
+try{var th=localStorage.getItem('wb_theme');if(th)document.documentElement.setAttribute('data-theme',th);}catch(e){}
+try{if(window.parent&&window.parent!==window)window.parent.postMessage({type:'wb-theme-ask'},'*')}catch(e){}
+
+var cleaned=S._cleaned||0,scanSynced=!!S._scanSynced;
+delete S._cleaned;delete S._scanSynced;
+fillRiskSelects();renderRules();renderExcludes();renderRiskLabels();
+renderCats();renderDict();renderScan();save();
+READY=true;   // 从这里开始，用户的每次改动都会直接写进 data.js
+askSoftware();
+if(cleaned){toast('已按新规则清理 '+cleaned+' 个自定义标签（只能使用预设标签）')}
+else if(scanSynced){toast('扫描设置已按 data.js 重新同步')}
+
+/* ---------- 选中 + 右键批量删除 ---------- */
+function paintSel(){
+  Array.prototype.forEach.call(document.querySelectorAll('.sw-pill'),function(p){
+    p.classList.toggle('sel',!!SEL[p.dataset.pid]);
+  });
+}
+function selList(){
+  return SW.filter(function(s){return SEL[s.id]});
+}
+function clearSel(){SEL={};paintSel()}
+function delMany(ids){
+  if(!ids.length)return;
+  var names=SW.filter(function(s){return ids.indexOf(s.id)>=0}).map(function(s){return s.name});
+  ask('确定删掉选中的 '+ids.length+' 项？\n\n'+names.join('、')+'\n\n删掉后：前台所有分类里都不再显示它；\n下次点「检测新装软件」会重新问你录不录入。',function(){
+    if(window.parent&&window.parent!==window){
+      window.parent.postMessage({type:'wb-delete-many',ids:ids},'*');
+    }else{
+      toast('要在客户端里打开才能删');
+    }
+  });
+}
+var ctxEl=null;
+function closeCtx(){if(ctxEl)ctxEl.classList.remove('on')}
+function openCtx(x,y,catId){
+  if(!ctxEl){
+    ctxEl=document.createElement('div');
+    ctxEl.className='ctx';
+    document.body.appendChild(ctxEl);
+  }
+  var n=Object.keys(SEL).length;
+  ctxEl.innerHTML=
+    '<button class="danger" data-ctx="del">删除选中的 '+n+' 项</button>'+
+    '<div class="sep"></div>'+
+    '<button data-ctx="all">选中本类全部</button>'+
+    '<button data-ctx="none">取消选择</button>';
+  ctxEl.classList.add('on');
+  var w=ctxEl.offsetWidth||180,h=ctxEl.offsetHeight||110;
+  ctxEl.style.left=Math.min(x,window.innerWidth-w-8)+'px';
+  ctxEl.style.top=Math.min(y,window.innerHeight-h-8)+'px';
+  ctxEl.dataset.cat=catId||'';
+}
+document.addEventListener('click',function(e){
+  if(ctxEl&&e.target.closest&&e.target.closest('.ctx'))return;
+  closeCtx();
+});
+document.addEventListener('scroll',closeCtx,true);
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){closeCtx();clearSel()}});
+catsEl.addEventListener('contextmenu',function(e){
+  var pill=e.target.closest?e.target.closest('.sw-pill'):null;
+  if(!pill)return;
+  e.preventDefault();
+  if(!SEL[pill.dataset.pid]){SEL={};SEL[pill.dataset.pid]=true;paintSel()}
+  openCtx(e.clientX,e.clientY,pill.dataset.pcat);
+});
+document.addEventListener('click',function(e){
+  var b=e.target.closest?e.target.closest('[data-ctx]'):null;
+  if(!b)return;
+  var act=b.dataset.ctx;
+  closeCtx();
+  if(act==='del'){delMany(Object.keys(SEL))}
+  else if(act==='none'){clearSel()}
+  else if(act==='all'){
+    var cat=ctxEl?ctxEl.dataset.cat:'';
+    SW.filter(function(s){return !cat||s.cat===cat}).forEach(function(s){SEL[s.id]=true});
+    paintSel();
+  }
+});
+
+</script>
+</body>
+</html>
