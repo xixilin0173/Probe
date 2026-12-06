@@ -468,6 +468,7 @@ textarea.exparea{width:100%;height:260px;border:1px solid var(--border);border-r
 </div>
 <div id="toast"></div>
 <script src="data.js"></script>
+<script>if(!window.WB_DATA){document.write('<script src="data.example.js"><\/script>')}</script>
 <script>
 var KEY='wb_admin_v2';
 /* 主程序那份词条库（data.js）。后台不再自己存一套，全部读它 */
@@ -683,6 +684,8 @@ document.addEventListener('DOMContentLoaded',function(){
   var a=document.getElementById('snSearch'),b=document.getElementById('snReload');
   if(a)a.addEventListener('input',renderSkillNotes);
   if(b)b.addEventListener('click',function(){askSkillList();toast('已向前台要清单')});
+  // 智能扫描还没完善：只有明确写 features.scan=true 才显示，其余情况一律隐藏
+  if(((window.WB_DATA||{}).features||{}).scan!==true){var ns=document.querySelector('.navitem[data-v="scan"]');if(ns)ns.parentNode.removeChild(ns);}
 });
 askSkillList();
 

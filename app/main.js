@@ -10,9 +10,31 @@ const { execFile } = require('child_process');
 
 // ---- 数据文件位置（开发时放Probe目录，打包后放用户数据目录） ----
 function dataDir() {
+  // 打包后程序目录是只读的 asar，写不进去，一律用用户数据目录
+  if (app.isPackaged) return app.getPath('userData');
   const devDir = path.join(__dirname, '..');
   try { fs.accessSync(devDir, fs.constants.W_OK); return devDir; }
   catch (e) { return app.getPath('userData'); }
+}
+// ---- 数据文件：没有 data.js 就先用模板复制一份，克隆下来不用手动改名 ----
+function dataFile() {
+  const file = path.join(dataDir(), 'data.js');
+  try {
+    if (!fs.existsSync(file)) {
+      const srcs = [
+        path.join(dataDir(), 'data.example.js'),
+        path.join(process.resourcesPath || '', 'app-files', 'data.example.js')
+      ];
+      for (const src of srcs) {
+        if (fs.existsSync(src)) {
+          fs.copyFileSync(src, file);
+          console.log('[data] 已从模板生成 data.js：' + file);
+          break;
+        }
+      }
+    }
+  } catch (e) { console.error('[data] 生成 data.js 失败：', e.message); }
+  return file;
 }
 function baselineFile() { return path.join(dataDir(), 'detect-baseline.json'); }
 function pendingFile()  { return path.join(dataDir(), 'pending.json'); }
@@ -149,7 +171,7 @@ function listInstalled() {
 
 // ---- 读主表 data.js 里已登记的软件（不依赖任何缓存/基准文件） ----
 function readSoftwareList() {
-  var file = path.join(dataDir(), 'data.js');
+  var file = dataFile();
   var text;
   try { text = fs.readFileSync(file, 'utf8'); }
   catch (e) { return { ok: false, error: '读不到 data.js：' + e.message }; }
@@ -352,7 +374,7 @@ function getHubRoot() {
   // 2. data.js 里的初始配置
   try {
     var w = {};
-    new Function('window', fs.readFileSync(path.join(dataDir(), 'data.js'), 'utf8'))(w);
+    new Function('window', fs.readFileSync(dataFile(), 'utf8'))(w);
     var h = (w.WB_DATA || {}).skillHub;
     if (h && h.root) return String(h.root).replace(/[\\/]+$/, '');
   } catch (e) {}
@@ -905,7 +927,7 @@ function resolveOpenUrl(icon, dir) {
   return findMainExe(dir) || icon || dir;
 }
 ipcMain.handle('software-icons', function () {
-  var file = path.join(dataDir(), 'data.js');
+  var file = dataFile();
   var text;
   try { text = fs.readFileSync(file, 'utf8'); }
   catch (e) { return { ok: false, map: {} }; }
@@ -983,7 +1005,7 @@ function locateEntry(text, anchor, want) {
 function removeSoftwareById(id) {
   var want = String(id || '');
   if (!want) return { ok: false, error: '没给 id' };
-  var file = path.join(dataDir(), 'data.js');
+  var file = dataFile();
   var text;
   try { text = fs.readFileSync(file, 'utf8'); }
   catch (e) { return { ok: false, error: '读不到 data.js' }; }
@@ -1081,7 +1103,7 @@ function buildEntry(it) {
 
 // 把条目插进 data.js 的 software 数组开头；写完校验能解析，解析不了就还原
 function appendToDataJs(picked) {
-  var file = path.join(dataDir(), 'data.js');
+  var file = dataFile();
   var text;
   try { text = fs.readFileSync(file, 'utf8'); }
   catch (e) { return { ok: false, error: '读不到 data.js' }; }
@@ -1146,7 +1168,7 @@ function buildSkillEntry(it) {
 }
 function appendSkillToDataJs(picked) {
   if (!picked || !picked.length) return { ok: true, added: 0 };
-  var file = path.join(dataDir(), 'data.js');
+  var file = dataFile();
   var text;
   try { text = fs.readFileSync(file, 'utf8'); }
   catch (e) { return { ok: false, error: '读不到 data.js' }; }
@@ -1282,7 +1304,7 @@ function replaceTopField(text, field, value) {
 
 ipcMain.handle('save-admin', function (evt, payload) {
   payload = payload || {};
-  var file = path.join(dataDir(), 'data.js');
+  var file = dataFile();
   var text;
   try { text = fs.readFileSync(file, 'utf8'); }
   catch (e) { return { ok: false, error: '读不到 data.js' }; }
@@ -1673,11 +1695,16 @@ app.commandLine.appendSwitch('disable-software-rasterizer');
 app.commandLine.appendSwitch('in-process-gpu');
 app.commandLine.appendSwitch('no-sandbox');
 
-// 判断页面路径：打包后读 resources/app-files，开发时读上一级目录
+// 判断页面路径：打包后把页面复制到用户数据目录，跟 data.js 放一起，读写才是同一份；
+// 没 data.js 就由 dataFile() 从模板生成，克隆下来不用手动改名
 function getPagePath() {
+  if (!app.isPackaged) return path.join(__dirname, '..', 'index.html');
   const packed = path.join(process.resourcesPath, 'app-files', 'index.html');
-  if (app.isPackaged && fs.existsSync(packed)) return packed;
-  return path.join(__dirname, '..', 'index.html');
+  const dst = path.join(app.getPath('userData'), 'index.html');
+  try {
+    if (fs.existsSync(packed)) fs.copyFileSync(packed, dst);
+  } catch (e) { console.error('[page] 复制页面到用户目录失败：', e.message); }
+  return fs.existsSync(dst) ? dst : packed;
 }
 
 let mainWin = null;
@@ -1717,6 +1744,8 @@ function createWindow() {
     win.focus();
   });
 
+  // 先确保 data.js 存在（首次运行从 data.example.js 生成），再加载页面
+  dataFile();
   win.loadFile(getPagePath());
 
   // 外部链接用默认浏览器打开

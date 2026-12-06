@@ -1301,6 +1301,7 @@ textarea.exparea{width:100%;height:260px;border:1px solid var(--border);border-r
 &lt;/div&gt;
 &lt;div id=&quot;toast&quot;&gt;&lt;/div&gt;
 &lt;script src=&quot;data.js&quot;&gt;&lt;/script&gt;
+&lt;script&gt;if(!window.WB_DATA){document.write(&#x27;&lt;script src=&quot;data.example.js&quot;&gt;&lt;\/script&gt;&#x27;)}&lt;/script&gt;
 &lt;script&gt;
 var KEY=&#x27;wb_admin_v2&#x27;;
 /* 主程序那份词条库（data.js）。后台不再自己存一套，全部读它 */
@@ -1516,6 +1517,8 @@ document.addEventListener(&#x27;DOMContentLoaded&#x27;,function(){
   var a=document.getElementById(&#x27;snSearch&#x27;),b=document.getElementById(&#x27;snReload&#x27;);
   if(a)a.addEventListener(&#x27;input&#x27;,renderSkillNotes);
   if(b)b.addEventListener(&#x27;click&#x27;,function(){askSkillList();toast(&#x27;已向前台要清单&#x27;)});
+  // 智能扫描还没完善：只有明确写 features.scan=true 才显示，其余情况一律隐藏
+  if(((window.WB_DATA||{}).features||{}).scan!==true){var ns=document.querySelector(&#x27;.navitem[data-v=&quot;scan&quot;]&#x27;);if(ns)ns.parentNode.removeChild(ns);}
 });
 askSkillList();
 
@@ -2148,6 +2151,7 @@ document.addEventListener(&#x27;click&#x27;,function(e){
 </div>
 
 <script src="data.js"></script>
+<script>if(!window.WB_DATA){document.write('<script src="data.example.js"><\/script>')}</script>
 <script>
 var D = window.WB_DATA;
 /* Skill 真实图标（内嵌，手机/单文件可用） */
@@ -3559,7 +3563,7 @@ function renderNav(){
       '<span class="nm">'+esc(nm)+'</span><span class="cnt" id="num-'+c.id+'">'+n+'</span></div>';
   }).join('');
   var nl=document.getElementById('navList');
-  nl.insertAdjacentHTML('beforeend','<div class="navitem'+(CUR==='scan'?' on':'')+'" id="nav-scan" onclick="showView(\'scan\')" data-tip="智能扫描分析">'+'<span class="navi">'+navIcon('scan')+'</span><span class="nm">智能扫描分析</span></div>');
+  if(((D.features||{}).scan)===true)nl.insertAdjacentHTML('beforeend','<div class="navitem'+(CUR==='scan'?' on':'')+'" id="nav-scan" onclick="showView(\'scan\')" data-tip="智能扫描分析">'+'<span class="navi">'+navIcon('scan')+'</span><span class="nm">智能扫描分析</span></div>');
 }
 /* ============================================================
    智能扫描分析：选目录 / 扫描 / 规则匹配 / 分级 / 汇总 / 详情

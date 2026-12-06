@@ -29,8 +29,8 @@
         "to": "app-files/index.html"
       },
       {
-        "from": "../data.js",
-        "to": "app-files/data.js"
+        "from": "../data.example.js",
+        "to": "app-files/data.example.js"
       }
     ],
     "win": {
