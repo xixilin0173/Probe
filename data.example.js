@@ -4492,7 +4492,7 @@ window.WB_DATA = {
   scanSettings: {
     hasCleanTool: true,
     devCleanEnabled: false,
-    devPassword: "probe-dev-2026",
+    devPassword: "",
     excludeDirs: [],
     riskLabels: {
       safe: "可安全删除",

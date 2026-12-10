@@ -1,6 +1,6 @@
 {
   "name": "probe",
-  "version": "1.0.1",
+  "version": "1.0.0",
   "description": "Probe - 本机软件图谱：你装过的每一样，都很清楚",
   "main": "main.js",
   "author": "林熙翔",
@@ -52,6 +52,7 @@
       "signAndEditExecutable": false
     },
     "nsis": {
+      "artifactName": "Probe-Setup-${version}.exe",
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
@@ -62,7 +63,7 @@
       "language": "2052"
     },
     "portable": {
-      "artifactName": "Probe-绿色版-${version}.exe"
+      "artifactName": "Probe-Portable-${version}.exe"
     }
   },
   "devDependencies": {
