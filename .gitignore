@@ -26,3 +26,9 @@ data.js
 AGENTS.html
 文档/AGENTS.md
 文档/Probe-智能扫描分析-产品与交互文档-v2.0-2026-12-03.md
+
+# 本机私有：项目级 AGENTS.md 不进仓库、不上传
+/AGENTS.md
+
+# 撤销实体时搬出来的 skill（临时存放，本机私有）
+已移除Skill/

@@ -32,8 +32,8 @@ Probe 就是那份当时没有的说明书：每装一样东西就记一条，�
 
 | 文件 | 说明 |
 | --- | --- |
-| `Probe Setup 1.0.0.exe` | 安装版。有开始菜单、桌面图标和卸载入口 |
-| `Probe-绿色版-1.0.0.exe` | 免安装单文件。双击即用，可以放 U 盘 |
+| `Probe-Setup-<版本>.exe` | 安装版。有开始菜单、桌面图标和卸载入口 |
+| `Probe-Portable-<版本>.exe` | 免安装单文件。双击即用，可以放 U 盘 |
 
 两个文件内容一样，只是外壳不同：一个是安装器，一个是自解压包。
 
@@ -94,8 +94,8 @@ pnpm dist
 
 产物在 `app/dist/`：
 
-- `Probe Setup <版本>.exe` —— NSIS 安装包
-- `Probe-绿色版-<版本>.exe` —— 免安装单文件
+- `Probe-Setup-<版本>.exe` —— NSIS 安装包
+- `Probe-Portable-<版本>.exe` —— 免安装单文件
 - `win-unpacked/` —— 解压后的程序目录，调试时可直接跑里面的 `Probe.exe`
 
 版本号改 `app/package.json` 的 `version` 字段。打包只带 `index.html` 和 `data.example.js`，**不带个人账本**。

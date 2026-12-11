@@ -28,11 +28,14 @@ contextBridge.exposeInMainWorld('wbAPI', {
   skillDetail: function (p) { return ipcRenderer.invoke('skill-detail', p); },
   // 在资源管理器里打开中央库里某个 skill 的目录
   hubOpen: function (p) { return ipcRenderer.invoke('hub-open', p); },
+  scanReveal: function (p) { return ipcRenderer.invoke('scan-reveal', p); },
   // 挂载 / 撤销：只建链接、只删链接，实体目录不碰
   hubLink: function (name, ids) { return ipcRenderer.invoke('hub-link', name, ids); },
   hubUnlink: function (name, ids) { return ipcRenderer.invoke('hub-unlink', name, ids); },
   // 点已挂载卡片上的 AI 标签：传送门只删链接，客户端装的实体挪到 D 盘撤销区
-  skillUnmount: function (ai, dir) { return ipcRenderer.invoke('skill-unmount', ai, dir); },
+  skillUnmount: function (ai, dir, force) { return ipcRenderer.invoke('skill-unmount', ai, dir, force); },
+  // 从撤销区搬回那个 AI 的目录（恢复成已挂载）
+  parkRestore: function (ai, name) { return ipcRenderer.invoke('park-restore', ai, name); },
   // 从 GitHub 拉一份仓库到 _sources，再挑里面的 skill 导进库
   hubClone: function (url) { return ipcRenderer.invoke('hub-clone', url); },
   hubImport: function (src, name) { return ipcRenderer.invoke('hub-import', src, name); },
@@ -42,6 +45,18 @@ contextBridge.exposeInMainWorld('wbAPI', {
   copyDeep: function (text) { return ipcRenderer.invoke('deep-copy', text); },
   // 网络查询：复制文件信息后，用系统默认浏览器打开必应搜索
   openWeb: function (url) { return ipcRenderer.invoke('open-web', url); },
+  // 自绘标题栏上的窗口按钮：最小化 / 最大化切换 / 关闭
+  winMin: function () { return ipcRenderer.invoke('win-min'); },
+  winMax: function () { return ipcRenderer.invoke('win-max'); },
+  winClose: function () { return ipcRenderer.invoke('win-close'); },
+  // 主进程通知「已最大化 / 已还原」，页面据此换按钮图标
+  onWinState: function (cb) {
+    var fn = function (_e, s) { cb(s); };
+    ipcRenderer.on('win-state', fn);
+    return function () { ipcRenderer.removeListener('win-state', fn); };
+  },
+  // 页面启动时问一次当前是不是最大化
+  winState: function () { return ipcRenderer.invoke('win-state-ask'); },
   onScanProgress: function (cb) {
     var fn = function (_e, p) { cb(p); };
     ipcRenderer.on('scan-progress', fn);

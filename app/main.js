@@ -354,11 +354,11 @@ ipcMain.handle('list-software', function () {
 var AGENT_DIRS = [
   { id: 'workbuddy', name: 'WorkBuddy', parts: ['.workbuddy', 'skills'] },
   { id: 'claude', name: 'Claude Code', parts: ['.claude', 'skills'] },
-  { id: 'agents', name: 'Codex / 通用', parts: ['.agents', 'skills'] },
+  { id: 'agents', name: 'Codex', parts: ['.agents', 'skills'] },
   { id: 'cursor', name: 'Cursor', parts: ['.cursor', 'skills'] },
   { id: 'copilot', name: 'GitHub Copilot', parts: ['.copilot', 'skills'] },
   { id: 'gemini', name: 'Gemini CLI', parts: ['.gemini', 'skills'] },
-  { id: 'codex', name: 'Codex', parts: ['.codex', 'skills'] }
+  { id: 'codex', name: 'Codex CLI', parts: ['.codex', 'skills'] }
 ];
 
 function isDir(p) { try { return fs.statSync(p).isDirectory(); } catch (e) { return false; } }
@@ -440,9 +440,16 @@ function listSkillDirs(dir) {
 }
 
 // 一个 skill 的轻量信息：只读 SKILL.md 前 4KB，够显示名字 / 版本 / 一句话介绍
+// 路径归一：反斜杠转正斜杠、去掉结尾斜杠、转小写（Windows 用）
+function normLowerPath(p) {
+  return String(p || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+}
+
 function skillBrief(dirPath) {
   var o = { dir: path.basename(dirPath), name: path.basename(dirPath), version: '', desc: '', path: dirPath,
-    size: dirSize(dirPath) };
+    size: dirSize(dirPath), isLink: false, realPath: dirPath };
+  try { o.isLink = fs.lstatSync(dirPath).isSymbolicLink(); } catch (e) {}
+  try { o.realPath = path.resolve(fs.realpathSync(dirPath)); } catch (e) { o.realPath = dirPath; }
   try {
     var head = fs.readFileSync(path.join(dirPath, 'SKILL.md'), 'utf8').slice(0, 4000);
     var fm = frontMatter(head);
@@ -539,12 +546,20 @@ ipcMain.handle('skills-overview', function () {
       parentExists: isDir(parent), count: names.length, skills: skills };
   });
 
-  // 目录名 → 哪些 AI 装了它
-  var installed = {};
+  // 按「真实文件夹」归并：同一个文件夹被几个 AI 引用，就挂几个标签（一张卡）
+  var installed = {};      // 真实路径（规范化）→ [aiId...]
+  var installedByName = {}; // 目录名 → [aiId...]，只给老结构兜底用
+  var byPath = {};         // 条目路径（规范化）→ 它实际指向的真实路径（规范化）
   agents.forEach(function (a) {
     a.skills.forEach(function (s) {
-      if (!installed[s.dir]) installed[s.dir] = [];
-      installed[s.dir].push(a.id);
+      var key = normLowerPath(s.realPath || s.path);
+      byPath[normLowerPath(s.path)] = key;
+      if (!installed[key]) installed[key] = [];
+      if (installed[key].indexOf(a.id) < 0) installed[key].push(a.id);
+      if (s.isLink) {
+        if (!installedByName[s.dir]) installedByName[s.dir] = [];
+        if (installedByName[s.dir].indexOf(a.id) < 0) installedByName[s.dir].push(a.id);
+      }
     });
   });
 
@@ -589,19 +604,37 @@ ipcMain.handle('skills-overview', function () {
         parentExists: a.parentExists, count: a.count, skills: a.skills };
     }),
     hub: hub,
-    installed: installed
+    installed: installed,
+    installedByName: installedByName,
+    byPath: byPath,
+    park: parkList()
   };
 });
 
-// 在资源管理器里打开某个 skill 的目录（只放行中央库里的路径）
+// 在资源管理器里打开某个 skill 的目录（只放行中央库和撤销区里的路径）
 ipcMain.handle('hub-open', function (evt, p) {
   var target = String(p || '');
-  var root = getHubRoot().replace(/\\/g, '/').replace(/\/+$/, '');
   var norm = target.replace(/\\/g, '/').replace(/\/+$/, '');
-  if (!root || norm.indexOf(root + '/') !== 0) return { ok: false, error: '只允许打开中央库里的目录' };
+  var okRoot = [getHubRoot(), parkRoot()].some(function (r) {
+    var root = String(r || '').replace(/\\/g, '/').replace(/\/+$/, '');
+    return root && norm.indexOf(root + '/') === 0;
+  });
+  if (!okRoot) return { ok: false, error: '只允许打开中央库或撤销区里的目录' };
   try {
     shell.openPath(target);
     return { ok: true };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+
+// 扫描结果里点路径：在资源管理器中定位该文件/文件夹（只打开、只定位，不删除任何东西）
+ipcMain.handle('scan-reveal', function (evt, p) {
+  var target = String(p || '');
+  if (!target) return { ok: false, error: '路径为空' };
+  try {
+    if (fs.existsSync(target)) { shell.showItemInFolder(target); return { ok: true }; }
+    var dir = path.dirname(target);
+    if (fs.existsSync(dir)) { shell.openPath(dir); return { ok: true }; }
+    return { ok: false, error: '路径不存在' };
   } catch (e) { return { ok: false, error: e.message }; }
 });
 
@@ -692,7 +725,7 @@ ipcMain.handle('hub-unlink', function (evt, name, agentIds) {
    1. 传送门（junction）：只删链接，仍然要求指向中央库
    2. 客户端装的实体目录：整份挪到 D 盘「已撤销的Skill」，不是真删除，随时能挪回去
    3. 路径只认 AGENT_DIRS 里列出的目录 + 一层合法目录名，不碰别的文件夹 */
-function parkRoot() { return path.join(__dirname, '..', '已撤销的Skill'); }
+function parkRoot() { return path.join(__dirname, '..', '已移除Skill'); }
 function countFilesIn(p) {
   var n = 0;
   (function walk(d) {
@@ -703,7 +736,160 @@ function countFilesIn(p) {
   })(p);
   return n;
 }
-ipcMain.handle('skill-unmount', function (evt, ai, dir) {
+
+// 撤销区里现在有哪些：已撤销的Skill\<AI 的 id>\<名字>
+function parkList() {
+  var root = parkRoot();
+  var out = [];
+  if (!isDir(root)) return out;
+  AGENT_DIRS.forEach(function (a) {
+    var d = path.join(root, a.id);
+    if (!isDir(d)) return;
+    var names = [];
+    try {
+      names = fs.readdirSync(d, { withFileTypes: true })
+        .filter(function (e) { return e.isDirectory(); })
+        .map(function (e) { return e.name; });
+    } catch (e) { return; }
+    names.forEach(function (n) {
+      var p = path.join(d, n);
+      var ver = '', desc = '';
+      try {
+        var head = fs.readFileSync(path.join(p, 'SKILL.md'), 'utf8').slice(0, 8000);
+        var fm = frontMatter(head);
+        ver = String(fm.version || '');
+        if (!ver) {
+          var mv = head.match(/\n\s+version:\s*"?([0-9][^"\s]*)"?/);
+          if (mv) ver = mv[1];
+        }
+        desc = pickDesc(head, fm);
+      } catch (e) {}
+      out.push({
+        ai: a.id,
+        aiName: a.name,
+        name: n,
+        path: p,
+        size: dirSize(p),
+        version: ver,
+        desc: desc,
+        files: countFilesIn(p),
+        hasMd: fs.existsSync(path.join(p, 'SKILL.md'))
+      });
+    });
+  });
+  return out;
+}
+/* 已知的 skill 存放目录（除了 AGENT_DIRS，再加几个这台机器上实际存在的） */
+var EXTRA_SKILL_DIRS = [
+  { name: 'Gemini CLI', parts: ['.gemini', 'config', 'skills'] },
+  { name: 'CodeBuddy', parts: ['.codebuddy', 'skills'] }
+];
+function skillDirsAll() {
+  var out = AGENT_DIRS.map(function (a) {
+    return { ai: a.id, aiName: a.name, dir: path.join(homeDir(), a.parts[0], a.parts[1]) };
+  });
+  EXTRA_SKILL_DIRS.forEach(function (x) {
+    out.push({ ai: 'extra:' + x.name, aiName: x.name, dir: path.join.apply(path, [homeDir()].concat(x.parts)) });
+  });
+  return out;
+}
+// 有哪些链接（跨 AI）实际指向这个目录
+function linksPointingTo(target) {
+  var want = normLowerPath(target);
+  var out = [];
+  skillDirsAll().forEach(function (d) {
+    var ents = [];
+    try { ents = fs.readdirSync(d.dir, { withFileTypes: true }); } catch (e) { return; }
+    ents.forEach(function (en) {
+      var p = path.join(d.dir, en.name);
+      var st;
+      try { st = fs.lstatSync(p); } catch (e) { return; }
+      if (!st.isSymbolicLink()) return;
+      var real;
+      try { real = path.resolve(fs.realpathSync(p)); } catch (e) { return; }
+      if (normLowerPath(real) === want) {
+        out.push({ ai: d.ai, aiName: d.aiName, name: en.name, path: p });
+      }
+    });
+  });
+  return out;
+}
+
+/* 撤销时记下「谁引用过它」，恢复时按这份记录把快捷方式重建回来 */
+function parkMetaPath() { return path.join(parkRoot(), '_probe-meta.json'); }
+function parkMetaRead() {
+  try { return JSON.parse(fs.readFileSync(parkMetaPath(), 'utf8')) || {}; } catch (e) { return {}; }
+}
+function parkMetaWrite(o) {
+  try {
+    fs.mkdirSync(parkRoot(), { recursive: true });
+    var p = parkMetaPath();
+    if (!o || !Object.keys(o).length) {
+      try { if (fs.existsSync(p)) fs.unlinkSync(p); } catch (e2) {}
+      return;
+    }
+    fs.writeFileSync(p, JSON.stringify(o, null, 2), 'utf8');
+  } catch (e) {}
+}
+function parkKey(ai, name) { return ai + '/' + name; }
+
+/* 撤掉一份实体：搬进「已移除Skill」，指向它的快捷方式一起清掉，并记下来供恢复时重建。
+   注：Orca 这种「装一份、别的 AI 只放链接」的情况，撤一次 = 所有引用它的 AI 一起没。 */
+function unmountEntity(ownerId, nm, force, skipPath) {
+  var a = agentById(ownerId);
+  if (!a) return { ok: false, error: '不认识的 AI：' + ownerId };
+  var target = path.join(homeDir(), a.parts[0], a.parts[1], nm);
+  var st;
+  try { st = fs.lstatSync(target); } catch (e) { return { ok: false, error: '那个位置已经不在了' }; }
+  if (st.isDirectory() === false) return { ok: false, error: '那里不是文件夹，拒绝操作' };
+
+  var allRefs = linksPointingTo(target);
+  var otherRefs = allRefs.filter(function (r) {
+    return !skipPath || normLowerPath(r.path) !== normLowerPath(skipPath);
+  });
+  if (otherRefs.length && !force) {
+    return {
+      ok: false,
+      needConfirm: true,
+      refs: otherRefs.map(function (r) { return { ai: r.ai, aiName: r.aiName, name: r.name, path: r.path }; }),
+      error: '这份还被 ' + otherRefs.map(function (r) { return r.aiName; }).join('、') + ' 用快捷方式引用'
+    };
+  }
+
+  var meta = parkMetaRead();
+  var mkey = parkKey(ownerId, nm);
+  var linksAll = ((meta[mkey] && meta[mkey].links) || []).slice();
+  allRefs.forEach(function (r) {
+    var dup = linksAll.some(function (x) { return normLowerPath(x.path) === normLowerPath(r.path); });
+    if (!dup) linksAll.push({ ai: r.ai, aiName: r.aiName, name: r.name, path: r.path });
+  });
+
+  var dstRoot = path.join(parkRoot(), ownerId);
+  var dst = path.join(dstRoot, nm);
+  if (fs.existsSync(dst)) return { ok: false, error: '撤销区里已经有同名的一份，没动它' };
+  try {
+    fs.mkdirSync(dstRoot, { recursive: true });
+    fs.cpSync(target, dst, { recursive: true, errorOnExist: true });
+    if (!fs.existsSync(path.join(dst, 'SKILL.md'))) throw new Error('复制后没找到 SKILL.md');
+    if (countFilesIn(target) !== countFilesIn(dst)) throw new Error('复制后文件数对不上');
+    fs.rmSync(target, { recursive: true });
+    var removedRefs = [];
+    allRefs.forEach(function (r) {
+      try {
+        try { fs.unlinkSync(r.path); } catch (e2) { fs.rmdirSync(r.path); }
+        removedRefs.push(r.aiName + ' / ' + r.name);
+      } catch (e3) {}
+    });
+    meta[mkey] = { ai: ownerId, name: nm, links: linksAll };
+    parkMetaWrite(meta);
+    return { ok: true, mode: 'moved', to: dst, removedRefs: removedRefs, owner: a.name };
+  } catch (e) {
+    try { if (fs.existsSync(dst)) fs.rmSync(dst, { recursive: true, force: true }); } catch (_) {}
+    return { ok: false, error: '挪走失败（' + (e.message || e.code || '未知') + '），原目录没动' };
+  }
+}
+
+ipcMain.handle('skill-unmount', function (evt, ai, dir, force) {
   var a = agentById(ai);
   if (!a) return { ok: false, error: '不认识的 AI：' + ai };
   var nm = String(dir || '');
@@ -715,38 +901,74 @@ ipcMain.handle('skill-unmount', function (evt, ai, dir) {
   try { st = fs.lstatSync(target); }
   catch (e) { return { ok: false, error: '那个位置已经不在了' }; }
 
-  // 传送门：沿用原来的安全闸，只看它实际指向哪里，必须在中央库里面
+  // 链接：指向中央库的 = 传送门，只删这条；指向别的 AI 的实体 = 整份撤掉
   if (st.isSymbolicLink()) {
-    var hub = path.resolve(getHubRoot());
     var real;
     try { real = path.resolve(fs.realpathSync(target)); }
-    catch (e) { return { ok: false, error: '这个链接读不出来，拒绝删除' }; }
-    var rel = path.relative(hub, real);
-    if (!rel || rel.split(path.sep)[0] === '..' || path.isAbsolute(rel)) {
-      return { ok: false, error: '那个链接不指向中央库，拒绝删除' };
+    catch (e) { return { ok: false, error: '这个链接读不出来（目标可能已经不在了），没动它' }; }
+    if (normLowerPath(real).indexOf(normLowerPath(getHubRoot()) + '/') === 0) {
+      try {
+        try { fs.unlinkSync(target); } catch (e) { fs.rmdirSync(target); }
+        return { ok: true, mode: 'link', keepAt: getHubRoot() };
+      } catch (e) { return { ok: false, error: '撤不掉（' + (e.code || e.message) + '）' }; }
     }
-    try {
-      try { fs.unlinkSync(target); } catch (e) { fs.rmdirSync(target); }
-      return { ok: true, mode: 'link' };
-    } catch (e) { return { ok: false, error: '撤不掉（' + (e.code || e.message) + '）' }; }
+    var ownerId = '';
+    skillDirsAll().forEach(function (d) {
+      if (ownerId) return;
+      if (agentById(d.ai) && normLowerPath(real).indexOf(normLowerPath(d.dir) + '/') === 0) ownerId = d.ai;
+    });
+    if (!ownerId) return { ok: false, error: '这个链接指向的地方不认识，拒绝删除' };
+    return unmountEntity(ownerId, path.basename(real), force, target);
   }
 
-  if (!st.isDirectory()) return { ok: false, error: '那里不是文件夹，拒绝操作' };
+  return unmountEntity(a.id, nm, force, '');
+});
 
-  // 实体：先复制到 D 盘撤销区，核对通过后才移除原目录；任何一步失败都保留原目录
-  var dstRoot = path.join(parkRoot(), a.id);
-  var dst = path.join(dstRoot, nm);
-  if (fs.existsSync(dst)) return { ok: false, error: '撤销区里已经有同名的一份，没动它' };
+/* 从撤销区搬回那个 AI 的目录：先复制、核对，再删撤销区那份；任何一步失败都保留撤销区 */
+ipcMain.handle('park-restore', function (evt, ai, name) {
+  var a = agentById(ai);
+  if (!a) return { ok: false, error: '不认识的 AI：' + ai };
+  var nm = String(name || '');
+  if (!nm || /[\\/:*?"<>|]/.test(nm) || nm === '.' || nm === '..') {
+    return { ok: false, error: '目录名不合法，没动任何文件' };
+  }
+  var src = path.join(parkRoot(), a.id, nm);
+  if (!isDir(src)) return { ok: false, error: '撤销区里没有这个文件夹' };
+
+  var dir = path.join(homeDir(), a.parts[0], a.parts[1]);
+  var dst = path.join(dir, nm);
+  if (fs.existsSync(dst)) return { ok: false, error: a.name + ' 的目录里已经有同名的一份，没动它' };
+
   try {
-    fs.mkdirSync(dstRoot, { recursive: true });
-    fs.cpSync(target, dst, { recursive: true, errorOnExist: true });
+    fs.mkdirSync(dir, { recursive: true });
+    fs.cpSync(src, dst, { recursive: true, errorOnExist: true });
     if (!fs.existsSync(path.join(dst, 'SKILL.md'))) throw new Error('复制后没找到 SKILL.md');
-    if (countFilesIn(target) !== countFilesIn(dst)) throw new Error('复制后文件数对不上');
-    fs.rmSync(target, { recursive: true });
-    return { ok: true, mode: 'moved', to: dst };
+    if (countFilesIn(src) !== countFilesIn(dst)) throw new Error('复制后文件数对不上');
+    fs.rmSync(src, { recursive: true });
+    try {
+      var pr = path.join(parkRoot(), a.id);
+      if (!fs.readdirSync(pr).length) fs.rmdirSync(pr);
+    } catch (e2) {}
+    // 撤销时记下的快捷方式，按原样挂回去（同一份被几个 AI 用过，就挂回几个）
+    var meta = parkMetaRead();
+    var mkey = parkKey(a.id, nm);
+    var links = (meta[mkey] && meta[mkey].links) || [];
+    var relinked = [];
+    links.forEach(function (L) {
+      var lp = String((L && L.path) || '');
+      if (!lp) return;
+      if (fs.existsSync(lp)) return;                     // 那个位置已经有东西，不动
+      try {
+        fs.mkdirSync(path.dirname(lp), { recursive: true });
+        fs.symlinkSync(dst, lp, 'junction');
+        relinked.push((L.aiName || L.ai || '') + ' / ' + (L.name || ''));
+      } catch (e3) {}
+    });
+    if (meta[mkey]) { delete meta[mkey]; parkMetaWrite(meta); }
+    return { ok: true, to: dst, relinked: relinked };
   } catch (e) {
     try { if (fs.existsSync(dst)) fs.rmSync(dst, { recursive: true, force: true }); } catch (_) {}
-    return { ok: false, error: '挪走失败（' + (e.message || e.code || '未知') + '），原目录没动' };
+    return { ok: false, error: '恢复失败（' + (e.message || e.code || '未知') + '），撤销区那份没动' };
   }
 });
 
@@ -1717,7 +1939,9 @@ function createWindow() {
     minHeight: 640,
     title: 'Probe',
     icon: path.join(__dirname, 'build', 'icon.ico'),
-    backgroundColor: '#f7f8fa',
+    // 无边框：标题栏由页面自己画（index.html 里的 .tbar），窗口按钮也归页面管
+    frame: false,
+    backgroundColor: '#DDE6E3',
     show: false,
     webPreferences: {
       nodeIntegration: false,
@@ -1729,6 +1953,13 @@ function createWindow() {
 
   Menu.setApplicationMenu(null);
   mainWin = win;
+
+  // 最大化 / 还原时告诉页面换按钮图标
+  const sendWinState = () => {
+    try { win.webContents.send('win-state', { maximized: win.isMaximized() }); } catch (e) {}
+  };
+  win.on('maximize', sendWinState);
+  win.on('unmaximize', sendWinState);
 
   // 支持 F5 / Ctrl+F5 刷新
   win.webContents.on('before-input-event', (event, input) => {
@@ -1754,6 +1985,33 @@ function createWindow() {
     return { action: 'deny' };
   });
 }
+
+// 页面自绘标题栏上的三个按钮：最小化 / 最大化切换 / 关闭
+function winOf(event) {
+  return BrowserWindow.fromWebContents(event.sender) || mainWin;
+}
+ipcMain.handle('win-min', (event) => {
+  const w = winOf(event);
+  if (w) w.minimize();
+  return true;
+});
+ipcMain.handle('win-max', (event) => {
+  const w = winOf(event);
+  if (!w) return false;
+  if (w.isMaximized()) w.unmaximize();
+  else w.maximize();
+  return w.isMaximized();
+});
+ipcMain.handle('win-close', (event) => {
+  const w = winOf(event);
+  if (w) w.close();
+  return true;
+});
+// 页面启动时问一次当前是不是最大化（决定四角圆角和按钮图标）
+ipcMain.handle('win-state-ask', (event) => {
+  const w = winOf(event);
+  return { maximized: !!(w && w.isMaximized()) };
+});
 
 app.whenReady().then(createWindow);
 
