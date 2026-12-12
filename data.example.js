@@ -18,9 +18,8 @@ window.WB_DATA = {
   version: "1.0",
   updated: "2026-11-30",
   owner: "",
-  /* 功能开关：scan = 智能扫描分析。这个功能还没完善，发布版先关掉；
-     以后做好了把它改成 true 再打包。没写这个字段也当成开启。 */
-  features: { scan: false },
+  /* 功能开关：scan = 智能扫描分析（已开放，true 开启）。 */
+  features: { scan: true },
   categories: [
     {
       id: "app",
